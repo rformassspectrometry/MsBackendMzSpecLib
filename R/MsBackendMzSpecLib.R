@@ -159,14 +159,16 @@ setClass(
 #' @rdname MsBackendMzSpecLib
 setMethod("spectraVariables", "MsBackendMzSpecLib",
           function(object, ..., parseVariables = FALSE) {
-              if (parseVariables) {
-                  if (length(object@spectraVariables) & length(setdiff(
-                            spectraVariables(object, parseVariables = FALSE), object@spectraVariables)))
-                      callNextMethod(object)
-                  else
-                      names(spectraData(object))
-              } else{
+              if (!parseVariables) {
                   union(callNextMethod(object), .VARMAP$spectra_variable)
+              } else if (!length(object@spectraVariables) ||
+                         all(union(callNextMethod(object),
+                                   .VARMAP$spectra_variable) %in%
+                             object@spectraVariables)) {
+                  union(callNextMethod(MsBackendMzSpecLib()),
+                        names(spectraData(object)))
+              } else {
+                  callNextMethod(object)
               }
           })
 

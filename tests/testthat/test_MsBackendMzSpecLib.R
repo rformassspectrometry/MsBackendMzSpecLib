@@ -14,8 +14,10 @@ test_that("spectraVariables,MsBackendMzSpecLib works", {
     expect_true(all(.VARMAP$spectra_variable %in% sv))
 
     sv_2 <- spectraVariables(be, parseVariables = TRUE)
-    expect_equal(sv_2, c("msLevel", "scanIndex", "mz", "intensity",
-                        "dataStorage", "dataOrigin", "library_spectrum_name"))
+    expect_equal(length(sv_2), 20)
+    expect_true(all(c("msLevel", "scanIndex", "mz", "intensity",
+                        "dataStorage", "dataOrigin", "library_spectrum_name")
+                    %in% sv_2))
 
     ## Object with pre-load correct spectraVariables
     be_3 <- backendInitialize(MsBackendMzSpecLib(), small_file,
@@ -70,7 +72,7 @@ test_that("backendInitialize,MsBackendMzSpecLib works", {
                                         parseVariables = TRUE)
     expect_s4_class(be_small_parsed, "MsBackendMzSpecLib")
     expect_true(validObject(be_small_parsed))
-    expect_equal(length(be_small_parsed@spectraVariables), 7)
+    expect_equal(length(be_small_parsed@spectraVariables), 20)
 
     ## multiple files
     be_files <- backendInitialize(MsBackendMzSpecLib(),
