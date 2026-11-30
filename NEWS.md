@@ -1,5 +1,10 @@
 # MsBackendMzSpecLib 0.97
 
+## Changes in 0.97.5
+
+- Add `parseVariables` parameter to `spectraVariables()` to get only the spectra
+  variable in the file.
+
 ## Changes in 0.97.4
 
 - Add `extractByIndex()`, `"["`, `dataStorage` and `$`.

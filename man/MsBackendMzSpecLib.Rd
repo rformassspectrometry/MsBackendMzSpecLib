@@ -15,17 +15,24 @@
 \alias{peaksData,MsBackendMzSpecLib-method}
 \alias{peaksVariables,MsBackendMzSpecLib-method}
 \alias{extractByIndex,MsBackendMzSpecLib,ANY-method}
+\alias{[,MsBackendMzSpecLib,ANY,ANY,ANY-method}
 \alias{dataStorage,MsBackendMzSpecLib-method}
 \alias{$,MsBackendMzSpecLib-method}
 \title{MsBackend for mzSpecLib files}
 \usage{
 MsBackendMzSpecLib()
 
-\S4method{spectraVariables}{MsBackendMzSpecLib}(object, ...)
+\S4method{spectraVariables}{MsBackendMzSpecLib}(object, ..., parseVariables = FALSE)
 
 \S4method{spectraVariableMapping}{MsBackendMzSpecLib}(object, ...)
 
-\S4method{backendInitialize}{MsBackendMzSpecLib}(object, files, ..., BPPARAM = bpparam())
+\S4method{backendInitialize}{MsBackendMzSpecLib}(
+  object,
+  files,
+  ...,
+  BPPARAM = bpparam(),
+  parseVariables = FALSE
+)
 
 \S4method{show}{MsBackendMzSpecLib}(object)
 
@@ -39,7 +46,7 @@ MsBackendMzSpecLib()
 
 \S4method{extractByIndex}{MsBackendMzSpecLib,ANY}(object, i)
 
-\S4method{[}{MsBackendMzSpecLib}(x, i, j, ..., drop = FALSE)
+\S4method{[}{MsBackendMzSpecLib,ANY,ANY,ANY}(x, i, j, ..., drop = FALSE)
 
 \S4method{dataStorage}{MsBackendMzSpecLib}(object)
 
@@ -49,6 +56,12 @@ MsBackendMzSpecLib()
 \item{object}{A \code{MsBackendMzSpecLib} object}
 
 \item{...}{For \code{spectraVariableMapping()}: ignored.}
+
+\item{parseVariables}{\code{logical(1)} For \code{spectraVariables()}: If \code{TRUE} the
+function parse the file to get only the spectra variables in the file. If
+\code{FALSE}, without parse the file, return the list with all possible
+spectra variables that can be present in a mzSpecLib file without the
+file-specific fields. (Default: \code{FALSE})}
 
 \item{files}{\code{character} specifying mzSpecLib file names.}
 
@@ -113,10 +126,17 @@ The methods listed below are specifically implemented for
 \code{MsBackendMzSpecLib}. The backend inherits and thus supports all other
 methods from the \link[Spectra:MsBackend]{Spectra::MsBackend} class.
 \itemize{
+\item \code{$}: access any of the \code{spectraVariables} of the backend.
+\item \code{[}: subset the backend. Only subsetting by element (\emph{row}/\code{i}) is
+allowed. First the \verb{@index} slot of \code{object} is subsetted and then the
+\code{fileNames} slots are subsetted accordingly.
 \item \code{backendInitialize()}: initializes \code{object} (the \code{MsBackendMzSpecLib}
 object) using mzSpecLib data files whose path is specified by \code{files}.
 This method is supposed to be called right after creating a
 \code{MsBackendMzSpecLib} object with \code{MsBackendMzSpecLib()} function.
+\item \code{dataStorage()}: gets a \code{character} of length equal to the number of
+spectra in \code{object} with the names of the original file where each
+spectrum is stored.
 \item \code{peaksData()}: gets the peak data of the spectra in the backend.
 Returns a \code{list} of \code{data.frame} with columns defined by parameter
 \code{columns} (which defaults to \code{columns = c("mz", "intensity")}. Use

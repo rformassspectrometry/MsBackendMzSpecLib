@@ -28,10 +28,20 @@
 #' `MsBackendMzSpecLib`. The backend inherits and thus supports all other
 #' methods from the [Spectra::MsBackend] class.
 #'
+#' - `$`: access any of the `spectraVariables` of the backend.
+#'
+#' - `[`: subset the backend. Only subsetting by element (*row*/`i`) is
+#'   allowed. First the `@index` slot of `object` is subsetted and then the
+#'   `fileNames` slots are subsetted accordingly.
+#'
 #' - `backendInitialize()`: initializes `object` (the `MsBackendMzSpecLib`
 #'   object) using mzSpecLib data files whose path is specified by `files`.
 #'   This method is supposed to be called right after creating a
 #'   `MsBackendMzSpecLib` object with `MsBackendMzSpecLib()` function.
+#'
+#' - `dataStorage()`: gets a `character` of length equal to the number of
+#'   spectra in `object` with the names of the original file where each
+#'   spectrum is stored.
 #'
 #' - `peaksData()`: gets the peak data of the spectra in the backend.
 #'   Returns a `list` of `data.frame` with columns defined by parameter
@@ -75,6 +85,12 @@
 #' @param drop For `[`: not considered.
 #'
 #' @param files `character` specifying mzSpecLib file names.
+#'
+#' @param parseVariables `logical(1)` For `spectraVariables()`: If `TRUE` the
+#'     function parse the file to get only the spectra variables in the file. If
+#'     `FALSE`, without parse the file, return the list with all possible
+#'     spectra variables that can be present in a mzSpecLib file without the
+#'     file-specific fields. (Default: `FALSE`)
 #'
 #' @param index `integer(1)` For `peaksVariables()`: index of the desired
 #'     spectrum.
@@ -142,8 +158,16 @@ setClass(
 #'
 #' @rdname MsBackendMzSpecLib
 setMethod("spectraVariables", "MsBackendMzSpecLib",
-          function(object, ...) {
-              union(callNextMethod(object), .VARMAP$spectra_variable)
+          function(object, ..., parseVariables = FALSE) {
+              if (parseVariables) {
+                  if (length(object@spectraVariables) & length(setdiff(
+                            spectraVariables(object, parseVariables = FALSE), object@spectraVariables)))
+                      callNextMethod(object)
+                  else
+                      names(spectraData(object))
+              } else{
+                  union(callNextMethod(object), .VARMAP$spectra_variable)
+              }
           })
 
 #' @importMethodsFrom Spectra spectraVariableMapping
@@ -174,7 +198,8 @@ setValidity("MsBackendMzSpecLib", function(object) {
 #'
 #' @rdname MsBackendMzSpecLib
 setMethod("backendInitialize", signature = "MsBackendMzSpecLib",
-          function(object, files, ..., BPPARAM = bpparam()) {
+          function(object, files, ..., BPPARAM = bpparam(),
+                    parseVariables = FALSE) {
     if (missing(files))
         stop("Parameter 'files' is mandatory for 'MsBackendMzSpecLib'",
              call. = FALSE)
@@ -194,7 +219,8 @@ setMethod("backendInitialize", signature = "MsBackendMzSpecLib",
     ## Initialize cached backend
     object <- callNextMethod(
         object, nspectra = length(object),
-        spectraVariables = spectraVariables(object))
+        spectraVariables = spectraVariables(object,
+                                            parseVariables = parseVariables))
     validObject(object)
     object
           })
@@ -360,7 +386,7 @@ setMethod("dataStorage", "MsBackendMzSpecLib", function(object) {
 
 #' @rdname MsBackendMzSpecLib
 setMethod("$", "MsBackendMzSpecLib", function(x, name) {
-    if (!name %in% spectraVariables(x))
+    if (!name %in% spectraVariables(x, parseVariables = TRUE))
         stop("spectra variable '", name, "' not available")
 
     spectraData(x, name)[, 1L]

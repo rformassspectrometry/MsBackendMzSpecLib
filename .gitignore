@@ -39,3 +39,6 @@ src/.cargo
 src/Makevars
 src/Makevars.win
 .vscode
+inst/examples/fetal_brain_tiny.mzSpecLib.json
+inst/examples/IARPA3_best_tissue_add_info.head.mzSpecLib.json
+inst/examples/IARPA3_best_tissue_add_info.head.mzSpecLib.txt
