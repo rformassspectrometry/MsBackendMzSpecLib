@@ -193,9 +193,9 @@ test_that("peaksData,MsBackendMzSpecLib works", {
                                     c(small_file, small_file))
     pd_multiple_files <- peaksData(be_files)
     expect_type(pd_multiple_files, "list")
-    expect_length(pd_multiple_files, 2L)
-    expect_length(pd_multiple_files[[1]], 2L)
-    expect_equal(colnames(pd_multiple_files[[1]][[1]]), c("mz", "intensity"))
+    expect_length(pd_multiple_files, 4L)
+    expect_equal(colnames(pd_multiple_files[[1]]), c("mz", "intensity"))
+    expect_equal(pd_multiple_files[[1]], pd_multiple_files[[3]])
 })
 
 test_that("peaksVariables,MsBackendMzSpecLib works", {
@@ -241,6 +241,15 @@ test_that("[,MsBackendMzSpecLib works", {
 
     res <- be[]
     expect_equal(length(res), length(be))
+
+    ## multiple files
+    be_files <- backendInitialize(MsBackendMzSpecLib(),
+                                    c(small_file, small_file_opt))
+    res <- be_files[c(2,3)]
+    expect_equal(unique(res@index$file), c(1,2))
+    sps_res <- spectraData(res)
+    expect_false(sps_res$dataOrigin[1] == sps_res$dataOrigin[2])
+    expect_false(sps_res$dataStorage[1] == sps_res$dataStorage[2])
 
     expect_error(be[10^7], "index out of bounds")
 })

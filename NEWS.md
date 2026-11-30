@@ -4,6 +4,7 @@
 
 - Add `parseVariables` parameter to `spectraVariables()` to get only the spectra
   variable in the file.
+- Refactor output of `peaksData()` to align with Spectra.
 
 ## Changes in 0.97.4
 

@@ -334,7 +334,7 @@ setMethod("peaksData", "MsBackendMzSpecLib",
                 }, BPPARAM = BPPARAM)
                 peaks_data
             })
-            if (length(sps_list) == 1) sps_list[[1]] else sps_list
+            unlist(sps_list, recursive = FALSE)
         })
 
 #' @importMethodsFrom Spectra peaksVariables
