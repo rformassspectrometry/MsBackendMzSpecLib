@@ -15,7 +15,6 @@
 \alias{peaksData,MsBackendMzSpecLib-method}
 \alias{peaksVariables,MsBackendMzSpecLib-method}
 \alias{extractByIndex,MsBackendMzSpecLib,ANY-method}
-\alias{[,MsBackendMzSpecLib,ANY,ANY,ANY-method}
 \alias{dataStorage,MsBackendMzSpecLib-method}
 \alias{$,MsBackendMzSpecLib-method}
 \title{MsBackend for mzSpecLib files}
@@ -46,7 +45,7 @@ MsBackendMzSpecLib()
 
 \S4method{extractByIndex}{MsBackendMzSpecLib,ANY}(object, i)
 
-\S4method{[}{MsBackendMzSpecLib,ANY,ANY,ANY}(x, i, j, ..., drop = FALSE)
+\S4method{[}{MsBackendMzSpecLib}(x, i, j, ..., drop = FALSE)
 
 \S4method{dataStorage}{MsBackendMzSpecLib}(object)
 
@@ -107,7 +106,7 @@ for more information on spectra attributes and the names and details for
 the individual controlled vocabulary (CV) terms.
 }
 \details{
-The \code{MsBackendMzSpecLib} is composed of three elements:
+The \code{MsBackendMzSpecLib} is composed of four elements:
 \itemize{
 \item \code{fileNames}: \code{character} vector with the associated files;
 \item \code{index}: \code{data.frame} with basic information for each section in the
@@ -117,6 +116,7 @@ start and end positions in the file and, if it is a spectrum, the start of
 the peak subsection;
 \item \code{header}: \code{data.frame} with the first parsed section of the file
 containing the file metadata.
+\item \code{peaksVariables}: \code{character} vector with the names of the peak variables.
 }
 }
 \section{Available methods}{

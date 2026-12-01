@@ -5,7 +5,7 @@ test_that("spectraVariableMapping,MsBackendMzSpecLib works", {
 })
 
 test_that("spectraVariables,MsBackendMzSpecLib works", {
-    sv <- spectraVariables(be)
+    sv <- spectraVariables(be, BPPARAM = BiocParallel::SerialParam())
     expect_type(sv, "character")
     expect_equal(length(sv), 109)
 
@@ -13,7 +13,8 @@ test_that("spectraVariables,MsBackendMzSpecLib works", {
                       "scanIndex", "mz", "intensity") %in% sv))
     expect_true(all(.VARMAP$spectra_variable %in% sv))
 
-    sv_2 <- spectraVariables(be, parseVariables = TRUE)
+    sv_2 <- spectraVariables(be, parseVariables = TRUE,
+                            BPPARAM = BiocParallel::SerialParam())
     expect_equal(length(sv_2), 20)
     expect_true(all(c("msLevel", "scanIndex", "mz", "intensity",
                         "dataStorage", "dataOrigin", "library_spectrum_name")
@@ -21,14 +22,16 @@ test_that("spectraVariables,MsBackendMzSpecLib works", {
 
     ## Object with pre-load correct spectraVariables
     be_3 <- backendInitialize(MsBackendMzSpecLib(), small_file,
-                                parseVariables = TRUE)
-    sv_3 <- spectraVariables(be_3, parseVariables = TRUE)
+                parseVariables = TRUE, BPPARAM = BiocParallel::SerialParam())
+    sv_3 <- spectraVariables(be_3, parseVariables = TRUE,
+                            BPPARAM = BiocParallel::SerialParam())
     expect_equal(length(sv_3), 20)
     expect_true(all(c("msLevel", "scanIndex", "mz", "intensity",
                       "dataStorage", "dataOrigin", "library_spectrum_name")
                     %in% sv_3))
 
-    sv_4 <- spectraVariables(be_3, parseVariables = FALSE)
+    sv_4 <- spectraVariables(be_3, parseVariables = FALSE,
+                            BPPARAM = BiocParallel::SerialParam())
     expect_equal(length(sv_4), 109)
 })
 

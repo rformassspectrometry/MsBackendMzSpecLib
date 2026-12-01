@@ -63,7 +63,7 @@
 #'   by the `spectraVariables,Spectra` method) are returned.
 #'
 #' @details
-#' The `MsBackendMzSpecLib` is composed of three elements:
+#' The `MsBackendMzSpecLib` is composed of four elements:
 #' - `fileNames`: `character` vector with the associated files;
 #' - `index`: `data.frame` with basic information for each section in the
 #'   file. For each tag, it reports which tag it is, whether it is an
@@ -72,6 +72,7 @@
 #'   the peak subsection;
 #' - `header`: `data.frame` with the first parsed section of the file
 #'   containing the file metadata.
+#' - `peaksVariables`: `character` vector with the names of the peak variables.
 #'
 #'
 #' @param BPPARAM Parameter object defining the parallel processing
@@ -141,7 +142,8 @@ setClass(
     contains = "MsBackendCached",
     slots = c(fileNames = "character",
               index = "data.frame",
-              header = "data.frame"),
+              header = "data.frame",
+              peaksVariables = "character"),
     prototype = prototype(
         fileNames = character(),
         index = data.frame(tag = character(), kind = character(),
@@ -151,6 +153,7 @@ setClass(
         header = data.frame(group = integer(), accession = character(),
                             name = character(), value = character(),
                             file = integer()),
+        peaksVariables = character(),
         readonly = TRUE,
         version = "0.1"))
 
@@ -166,7 +169,7 @@ setMethod("spectraVariables", "MsBackendMzSpecLib",
                                    .VARMAP$spectra_variable) %in%
                              object@spectraVariables)) {
                   union(callNextMethod(MsBackendMzSpecLib()),
-                        names(spectraData(object)))
+                        .spectra_variables(object))
               } else {
                   callNextMethod(object)
               }
@@ -223,6 +226,7 @@ setMethod("backendInitialize", signature = "MsBackendMzSpecLib",
         object, nspectra = length(object),
         spectraVariables = spectraVariables(object,
                                             parseVariables = parseVariables))
+    object@peaksVariables <- peaksVariables(object)
     validObject(object)
     object
           })
@@ -263,7 +267,7 @@ setMethod("spectraData", "MsBackendMzSpecLib",
         function(object, columns = spectraVariables(object),
                  BPPARAM = bpparam()) {
         idx_tbl <- object@index
-        sps_list <- bplapply(seq_along(object@fileNames), function (f_i) {
+        sps_list <- lapply(seq_along(object@fileNames), function (f_i) {
             idx <- idx_tbl[idx_tbl$file == f_i, ]
             ## Get global AttributeSet = Spectrum
             set_rows <- which(idx$attrset & idx$kind == "Spectrum")
@@ -275,7 +279,7 @@ setMethod("spectraData", "MsBackendMzSpecLib",
             ## Get Metadata from single spectra
             rows <- which(!idx$attrset & idx$kind == "Spectrum")
             spectra_data <- as.data.frame(rbindlist(
-                lapply(rows, function(j) {
+                bplapply(rows, function(j) {
                     spectra_data <- .spectrum_variables(as.integer(idx$key[j]),
                                 .read_block(object@fileNames[f_i], idx$start[j],
                                             idx$peak_line[j]),
@@ -283,21 +287,19 @@ setMethod("spectraData", "MsBackendMzSpecLib",
                     ## Read peaks table
                     if (any(.BASE_PEAK_COLS %in% columns)) {
                         p_tbl <- .peaks_table(idx$key[j], object@fileNames[f_i],
-                                            idx, peaksVariables(object,
-                                                        as.integer(idx$key[j])))
+                                              idx, peaksVariables(object))
                         if ("mz" %in% columns)
                             spectra_data$mz <- list(p_tbl$mz)
                         if ("intensity" %in% columns)
                             spectra_data$intensity <- list(p_tbl$intensity)
                     }
                     spectra_data
-                }), fill = TRUE))
+                }, BPPARAM = BPPARAM), fill = TRUE))
             spectra_data$dataOrigin <- basename(object@fileNames[f_i])
             spectra_data$dataStorage <- object@fileNames[f_i]
-            ## TODO: export optional columns by default?
             cols <- intersect(columns, names(spectra_data))
             spectra_data[cols]
-        }, BPPARAM = BPPARAM)
+        })
         sps <- DataFrame(rbindlist(sps_list, fill = TRUE))
         if ("mz" %in% columns)
             sps$mz <- NumericList(sps$mz, compress = FALSE)
@@ -324,13 +326,10 @@ setMethod("peaksData", "MsBackendMzSpecLib",
                 idx <- idx_tbl[idx_tbl$file == f_i, ]
                 spectrum <- which(!idx$attrset & idx$kind == "Spectrum")
                 peaks_data <- bplapply(spectrum, function(s) {
-                    p_tbl <- .peaks_table(idx$key[s],
-                                        object@fileNames[f_i], idx,
-                                        peaksVariables(object,
-                                                    as.integer(idx$key[s])))
-                    p_tbl[make.names(intersect(columns,
-                                        peaksVariables(object,
-                                                    as.integer(idx$key[s]))))]
+                    peaks_var <- peaksVariables(object, as.integer(idx$key[s]))
+                    p_tbl <- .peaks_table(idx$key[s], object@fileNames[f_i],
+                                          idx, peaks_var)
+                    p_tbl[make.names(intersect(columns, peaks_var))]
                 }, BPPARAM = BPPARAM)
                 peaks_data
             })
@@ -344,8 +343,7 @@ setMethod("peaksData", "MsBackendMzSpecLib",
 #' @importFrom stats na.omit
 setMethod("peaksVariables", "MsBackendMzSpecLib",
         function(object, index = NULL, ...) {
-            attrs <- as.character(
-                  spectraData(object, "peak_attribute")[["peak_attribute"]])
+            attrs <- as.character(.peaks_variables(object, index))
             if (!is.null(index)) {
                 attrs <- attrs[index]
                 if (anyNA(attrs))

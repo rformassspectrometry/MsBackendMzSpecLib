@@ -1,6 +1,6 @@
 Package: MsBackendMzSpecLib
 Title: MS Data Backend for mzSpecLib Data Files
-Version: 0.97.5
+Version: 0.97.6
 Authors@R:
     c(person(given = "Gabriele", family = "Tomè",
              email = "gabriele.tome@eurac.edu",
@@ -22,7 +22,7 @@ Depends:
     R (>= 4.6.0),
     Spectra (>= 1.5.17)
 Imports:
-    MetaboCoreUtils (>= 1.21.2),
+    MetaboCoreUtils,
     data.table,
     methods,
     BiocParallel,

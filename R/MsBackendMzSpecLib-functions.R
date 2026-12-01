@@ -190,6 +190,45 @@ MsBackendMzSpecLib <- function() {
     if (length(v)) v else NA_character_
 }
 
+#' Spectra varibles of a `MsBackendMzSpecLib` object.
+#'
+#' @param object A `MsBackendMzSpecLib` object.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @return `list` of spectra variables of the object.
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
+.spectra_variables <- function(object, BPPARAM = bpparam()) {
+    idx_tbl <- object@index
+    sps_list <- lapply(seq_along(object@fileNames), function (f_i) {
+        idx <- idx_tbl[idx_tbl$file == f_i, ]
+        ## Get global AttributeSet = Spectrum
+        set_rows <- which(idx$attrset & idx$kind == "Spectrum")
+        metadata_all_spectrum <- setNames(lapply(set_rows, function(j) {
+            .parse_attributes(.read_block(object@fileNames[f_i],
+                                        idx$start[j], idx$end[j]))
+            }), idx$key[set_rows])
+
+        ## Get Metadata from single spectra
+        rows <- which(!idx$attrset & idx$kind == "Spectrum")
+        spectra_vars <- bplapply(rows, function(j) {
+                spectra_data <- .spectrum_variables(as.integer(idx$key[j]),
+                            .read_block(object@fileNames[f_i], idx$start[j],
+                                        idx$peak_line[j]),
+                                    metadata_all_spectrum)
+                names(spectra_data)
+            }, BPPARAM = BPPARAM)
+        spectra_vars
+    })
+    c(unique(unlist(sps_list)), c("mz", "intensity",
+                                  "dataOrigin", "dataStorage"))
+}
+
 #' Spectra variables of one spectrum block (peaks are not parsed)
 #'
 #' @param scanIndex `integer(1)` with the scanIndex of the Spectrum.
@@ -402,6 +441,60 @@ MsBackendMzSpecLib <- function() {
     peaks_data$mz <- as.numeric(peaks_data$mz)
     peaks_data$intensity <- as.numeric(peaks_data$intensity)
     peaks_data
+}
+
+#' Get the peaks variables of a `MsBackendMzSpecLib` object
+#'
+#' @param x A `MsBackendMzSpecLib` object.
+#'
+#' @param index `integer` with index of the spectra to get the peaks variables.
+#'     If `NULL` (default) use the precomputed `@peaksVariables` slot.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @return `list` of peaks variables for each spectrum.
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
+.peaks_variables <- function(x, index = NULL, BPPARAM = bpparam()) {
+    if (length(x@peaksVariables) & is.null(index)) {
+        x@peaksVariables
+    } else {
+        field <- "MS:1003254"
+        idx_tbl <- x@index
+        peaks_vars_list <- lapply(seq_along(x@fileNames), function (f_i) {
+            idx <- idx_tbl[idx_tbl$file == f_i, ]
+            ## Get global AttributeSet = Spectrum
+            set_rows <- which(idx$attrset & idx$kind == "Spectrum")
+            metadata_all_spectrum <- setNames(lapply(set_rows, function(j) {
+                mtd_all <- .parse_attributes(.read_block(x@fileNames[f_i],
+                                            idx$start[j], idx$end[j]))
+                mtd_all[mtd_all$accession == field, ]
+            }), idx$key[set_rows])
+
+            ## Get Metadata from single spectra
+            rows <- which(!idx$attrset & idx$kind == "Spectrum")
+            peaks_vars <- bplapply(rows, function(j) {
+                    peak_attr_line <- .read_block(x@fileNames[f_i],
+                                                    idx$start[j],
+                                                    idx$peak_line[j])
+                    if (any(grepl(field, peak_attr_line)) ||
+                            any(vapply(metadata_all_spectrum, nrow,
+                                        FUN.VALUE = integer(1)))) {
+                        df_vars <- .spectrum_variables(as.integer(idx$key[j]),
+                                            peak_attr_line,
+                                            metadata_all_spectrum)
+                        df_vars$peak_attribute
+                    } else {
+                        NA_character_
+                    }
+            }, BPPARAM = BPPARAM)
+        })
+        unlist(peaks_vars_list, recursive = FALSE)
+    }
 }
 
 #' Subset the `MsBackendMzSpecLib` by index `i`.

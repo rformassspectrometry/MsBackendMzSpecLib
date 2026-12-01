@@ -352,3 +352,10 @@ test_that(".peaks_table works", {
     expect_equal(p2$annotation, c("b2", "y3"))
     expect_equal(p2$optional_col, c(1, 2))
 })
+
+test_that(".peaks_variables works", {
+    be_test <- backendInitialize(MsBackendMzSpecLib(), small_file_opt,
+                                BPPARAM = BiocParallel::SerialParam())
+    pkv <- .peaks_variables(be_test, BPPARAM = BiocParallel::SerialParam())
+    expect_equal(pkv, c("mz", "intensity", "annotation", "optional_col"))
+})
