@@ -1,14 +1,10 @@
 # MsBackendMzSpecLib 0.97
 
-## Changes in 0.97.6
-
-- Refactor of `spectraData()` and `peaksData()` to improve performance.
-
 ## Changes in 0.97.5
 
-- Add `parseVariables` parameter to `spectraVariables()` to get only the spectra
-  variable in the file.
-- Refactor output of `peaksData()` to align with Spectra.
+- Refactor `spectraVariables()` to get only the spectra variable in the file.
+- Refactor output of `peaksData()` to align with Spectra implementation.
+- Refactor of `spectraData()` and `peaksData()` to improve performance.
 
 ## Changes in 0.97.4
 

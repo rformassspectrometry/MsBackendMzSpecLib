@@ -6,33 +6,10 @@ test_that("spectraVariableMapping,MsBackendMzSpecLib works", {
 
 test_that("spectraVariables,MsBackendMzSpecLib works", {
     sv <- spectraVariables(be, BPPARAM = BiocParallel::SerialParam())
-    expect_type(sv, "character")
-    expect_equal(length(sv), 109)
-
-    expect_true(all(c("msLevel", "rtime", "dataOrigin", "dataStorage",
-                      "scanIndex", "mz", "intensity") %in% sv))
-    expect_true(all(.VARMAP$spectra_variable %in% sv))
-
-    sv_2 <- spectraVariables(be, parseVariables = TRUE,
-                            BPPARAM = BiocParallel::SerialParam())
-    expect_equal(length(sv_2), 20)
+    expect_equal(length(sv), 20)
     expect_true(all(c("msLevel", "scanIndex", "mz", "intensity",
                         "dataStorage", "dataOrigin", "library_spectrum_name")
-                    %in% sv_2))
-
-    ## Object with pre-load correct spectraVariables
-    be_3 <- backendInitialize(MsBackendMzSpecLib(), small_file,
-                parseVariables = TRUE, BPPARAM = BiocParallel::SerialParam())
-    sv_3 <- spectraVariables(be_3, parseVariables = TRUE,
-                            BPPARAM = BiocParallel::SerialParam())
-    expect_equal(length(sv_3), 20)
-    expect_true(all(c("msLevel", "scanIndex", "mz", "intensity",
-                      "dataStorage", "dataOrigin", "library_spectrum_name")
-                    %in% sv_3))
-
-    sv_4 <- spectraVariables(be_3, parseVariables = FALSE,
-                            BPPARAM = BiocParallel::SerialParam())
-    expect_equal(length(sv_4), 109)
+                    %in% sv))
 })
 
 test_that("validity of MsBackendMzSpecLib works", {
@@ -69,13 +46,6 @@ test_that("backendInitialize,MsBackendMzSpecLib works", {
     expect_equal(nrow(be_small@index), 4L)
     expect_true(all(be_small@index$file == 1L))
     expect_equal(nrow(be_small@header), 3L)
-
-    ## Small example with parsed spectra variables
-    be_small_parsed <- backendInitialize(MsBackendMzSpecLib(), small_file,
-                                        parseVariables = TRUE)
-    expect_s4_class(be_small_parsed, "MsBackendMzSpecLib")
-    expect_true(validObject(be_small_parsed))
-    expect_equal(length(be_small_parsed@spectraVariables), 20)
 
     ## multiple files
     be_files <- backendInitialize(MsBackendMzSpecLib(),

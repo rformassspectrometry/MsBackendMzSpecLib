@@ -15,23 +15,18 @@
 \alias{peaksData,MsBackendMzSpecLib-method}
 \alias{peaksVariables,MsBackendMzSpecLib-method}
 \alias{extractByIndex,MsBackendMzSpecLib,ANY-method}
+\alias{[,MsBackendMzSpecLib,ANY,ANY,ANY-method}
 \alias{dataStorage,MsBackendMzSpecLib-method}
 \alias{$,MsBackendMzSpecLib-method}
 \title{MsBackend for mzSpecLib files}
 \usage{
 MsBackendMzSpecLib()
 
-\S4method{spectraVariables}{MsBackendMzSpecLib}(object, ..., parseVariables = FALSE)
+\S4method{spectraVariables}{MsBackendMzSpecLib}(object, ...)
 
 \S4method{spectraVariableMapping}{MsBackendMzSpecLib}(object, ...)
 
-\S4method{backendInitialize}{MsBackendMzSpecLib}(
-  object,
-  files,
-  ...,
-  BPPARAM = bpparam(),
-  parseVariables = FALSE
-)
+\S4method{backendInitialize}{MsBackendMzSpecLib}(object, files, ..., BPPARAM = bpparam())
 
 \S4method{show}{MsBackendMzSpecLib}(object)
 
@@ -45,7 +40,7 @@ MsBackendMzSpecLib()
 
 \S4method{extractByIndex}{MsBackendMzSpecLib,ANY}(object, i)
 
-\S4method{[}{MsBackendMzSpecLib}(x, i, j, ..., drop = FALSE)
+\S4method{[}{MsBackendMzSpecLib,ANY,ANY,ANY}(x, i, j, ..., drop = FALSE)
 
 \S4method{dataStorage}{MsBackendMzSpecLib}(object)
 
@@ -55,12 +50,6 @@ MsBackendMzSpecLib()
 \item{object}{A \code{MsBackendMzSpecLib} object}
 
 \item{...}{For \code{spectraVariableMapping()}: ignored.}
-
-\item{parseVariables}{\code{logical(1)} For \code{spectraVariables()}: If \code{TRUE} the
-function parse the file to get only the spectra variables in the file. If
-\code{FALSE}, without parse the file, return the list with all possible
-spectra variables that can be present in a mzSpecLib file without the
-file-specific fields. (Default: \code{FALSE})}
 
 \item{files}{\code{character} specifying mzSpecLib file names.}
 

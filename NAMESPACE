@@ -18,7 +18,10 @@ importFrom(MetaboCoreUtils,
 )
 importFrom(MsCoreUtils,i2index)
 importFrom(S4Vectors,DataFrame)
-importFrom(Spectra,rbindlistWithRownames)
+importFrom(Spectra,
+  coreSpectraVariables,
+  rbindlistWithRownames
+)
 importFrom(data.table,rbindlist)
 importFrom(dplyr,left_join)
 importFrom(methods,

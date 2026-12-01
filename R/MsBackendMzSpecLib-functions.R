@@ -512,6 +512,9 @@ MsBackendMzSpecLib <- function() {
 #'
 #' @noRd
 .subset_backend <- function(x, i) {
+    if(!length(i))
+        return(MsBackendMzSpecLib())
+
     idx <- x@index
     idx$sort_id <- seq_len(nrow(idx))
     sub_idx <- idx[grepl("^<Spectrum", idx$tag), ][i, , drop = FALSE]

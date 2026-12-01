@@ -75,18 +75,10 @@ sps <- Spectra(fl, source = MsBackendMzSpecLib())
 sps
 ```
 
-We thus have access to all possible spectra variables within a file:
+We thus have access to the possible spectra variables within a file:
 
 ```{r spectra-variables}
 spectraVariables(sps)
-```
-
-If we want to retrieve only the file-specific spectra variables we can use the
-parameter `parseVariables` that it will parse the file and return only the
-variables that are present in the file:
-
-```{r spectra-variables-parse}
-spectraVariables(sps@backend, parseVariables = TRUE)
 ```
 
 And the full data for spectra variables can be retrieved with `spectraData`:
