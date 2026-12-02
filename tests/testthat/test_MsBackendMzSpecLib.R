@@ -10,6 +10,10 @@ test_that("spectraVariables,MsBackendMzSpecLib works", {
     expect_true(all(c("msLevel", "scanIndex", "mz", "intensity",
                         "dataStorage", "dataOrigin", "library_spectrum_name")
                     %in% sv))
+
+    tmp <- be
+    tmp$other_var <- "b"
+    expect_true("other_var" %in% spectraVariables(tmp))
 })
 
 test_that("validity of MsBackendMzSpecLib works", {
@@ -86,10 +90,10 @@ test_that("spectraData,MsBackendMzSpecLib works", {
     expect_equal(colnames(sd2), c("scanIndex", "msLevel"))
     expect_equal(nrow(sd2), 2L)
 
-    ## unknown columns are ignored
-    sd3 <- spectraData(be, c("scanIndex", "not_a_variable"),
-                        BPPARAM = BiocParallel::SerialParam())
-    expect_equal(sd3, DataFrame("scanIndex" = 1:2))
+    ## unknown columns return an error
+    expect_error(spectraData(be, c("scanIndex", "not_a_variable"),
+                        BPPARAM = BiocParallel::SerialParam()),
+                "not available.")
 
     ## peaks columns
     sd4 <- spectraData(be, c("scanIndex", "mz", "intensity"),
@@ -118,6 +122,14 @@ test_that("spectraData,MsBackendMzSpecLib works", {
                         BPPARAM = BiocParallel::SerialParam())
     expect_equal(colnames(sd_test_file), c("scanIndex", "msLevel"))
     expect_equal(nrow(sd_test_file), 10L)
+
+    ## Add variables
+    tmp <- be
+    tmp$other_var <- "b"
+    sd7 <- spectraData(tmp, BPPARAM = BiocParallel::SerialParam())
+    expect_equal(nrow(sd7), 2L)
+    expect_equal(sd7$other_var, c("b", "b"))
+    expect_equal(sd7$library_spectrum_name, c("PEPTIDE/2", "OTHER/3"))
 })
 
 test_that("peaksData,MsBackendMzSpecLib works", {
