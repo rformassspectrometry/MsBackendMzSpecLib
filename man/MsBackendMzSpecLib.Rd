@@ -18,6 +18,7 @@
 \alias{[,MsBackendMzSpecLib,ANY,ANY,ANY-method}
 \alias{dataStorage,MsBackendMzSpecLib-method}
 \alias{$,MsBackendMzSpecLib-method}
+\alias{spectraNames,MsBackendMzSpecLib-method}
 \title{MsBackend for mzSpecLib files}
 \usage{
 MsBackendMzSpecLib()
@@ -45,6 +46,8 @@ MsBackendMzSpecLib()
 \S4method{dataStorage}{MsBackendMzSpecLib}(object)
 
 \S4method{$}{MsBackendMzSpecLib}(x, name)
+
+\S4method{spectraNames}{MsBackendMzSpecLib}(object)
 }
 \arguments{
 \item{object}{A \code{MsBackendMzSpecLib} object}
@@ -136,6 +139,7 @@ backend. The length of the \code{list} is equal to the number of spectra in
 backend.
 \item \code{spectraData()}: gets spectra variables (specified by \code{columns}) from
 \code{object}.
+\item \code{spectraNames()}: gets the spectra names.
 \item \code{spectraVariables()}: returns a \code{character} vector with the spectra
 variables names of core spectra variables defined in the Spectra package
 and other additional variables contained in \code{object}.
