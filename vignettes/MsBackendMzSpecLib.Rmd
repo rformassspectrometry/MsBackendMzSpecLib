@@ -67,7 +67,7 @@ Other example files can be downloaded from
 
 ```{r initialize}
 ## Get the path/file name of the example file
-fl <- system.file("examples", "fetal_brain_tiny.mzspeclib.txt",
+fl <- system.file("examples", "fetal_brain_tiny.mzSpecLib.txt",
                     package = "MsBackendMzSpecLib")
 
 library(Spectra)

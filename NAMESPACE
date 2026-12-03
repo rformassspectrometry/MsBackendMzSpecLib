@@ -21,6 +21,7 @@ importFrom(S4Vectors,
   DataFrame,
   as.data.frame,
   cbind,
+  extractCOLS,
   make_zero_col_DFrame
 )
 importFrom(Spectra,

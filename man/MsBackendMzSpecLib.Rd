@@ -152,7 +152,7 @@ by the \verb{spectraVariables,Spectra} method) are returned.
 ## List the mapping of spectra variables and mzSpecLib spectrum attributes
 spectraVariableMapping(MsBackendMzSpecLib())
 
-fl <- system.file("examples", "fetal_brain_tiny.mzspeclib.txt",
+fl <- system.file("examples", "fetal_brain_tiny.mzSpecLib.txt",
                  package = "MsBackendMzSpecLib")
 
 ## Create a MsBackend instance for that file

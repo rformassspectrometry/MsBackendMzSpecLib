@@ -540,7 +540,9 @@ MsBackendMzSpecLib <- function() {
 #'
 #' @importFrom IRanges NumericList
 #'
-#' @importFrom S4Vectors DataFrame make_zero_col_DFrame as.data.frame cbind
+#' @importFrom S4Vectors DataFrame make_zero_col_DFrame as.data.frame
+#'
+#' @importFrom S4Vectors cbind extractCOLS
 #'
 #' @importFrom methods as callNextMethod getMethod
 #'
