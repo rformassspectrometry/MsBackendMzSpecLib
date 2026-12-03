@@ -15,7 +15,6 @@
 \alias{peaksData,MsBackendMzSpecLib-method}
 \alias{peaksVariables,MsBackendMzSpecLib-method}
 \alias{extractByIndex,MsBackendMzSpecLib,ANY-method}
-\alias{[,MsBackendMzSpecLib,ANY,ANY,ANY-method}
 \alias{dataStorage,MsBackendMzSpecLib-method}
 \alias{$,MsBackendMzSpecLib-method}
 \alias{spectraNames,MsBackendMzSpecLib-method}
@@ -41,7 +40,7 @@ MsBackendMzSpecLib()
 
 \S4method{extractByIndex}{MsBackendMzSpecLib,ANY}(object, i)
 
-\S4method{[}{MsBackendMzSpecLib,ANY,ANY,ANY}(x, i, j, ..., drop = FALSE)
+\S4method{[}{MsBackendMzSpecLib}(x, i, j, ..., drop = FALSE)
 
 \S4method{dataStorage}{MsBackendMzSpecLib}(object)
 

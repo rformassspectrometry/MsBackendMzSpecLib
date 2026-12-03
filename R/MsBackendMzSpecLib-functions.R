@@ -451,7 +451,7 @@ MsBackendMzSpecLib <- function() {
 #'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
 #'   See [BiocParallel::bpparam()] for more information.
 #'
-#' @return `list` of peaks variables for each spectrum.
+#' @return `character` of peaks variables for each spectrum.
 #'
 #' @author Gabriele Tomè
 #'
@@ -586,19 +586,76 @@ MsBackendMzSpecLib <- function() {
         spectra_data <- rbindlist(spectra_data, fill = TRUE)
         spectra_data$dataOrigin <- basename(x@fileNames[f_i])
         spectra_data$dataStorage <- x@fileNames[f_i]
-        ## Add missing columns with NA values
-        # missing_cols <- setdiff(valid_cols,
-        #                         intersect(names(spectra_data),
-        #                                     object@spectraVariables))
-        # spectra_data[missing_cols] <- lapply(
-        #         core_vars[missing_cols],
-        #         function(type) {
-        #             if (is.na(type)) NA
-        #             else match.fun(paste0("as.", type))(NA)
-        #         })
-
         spectra_data
     }, BPPARAM = BPPARAM)
+    sps <- as(rbindlist(sps_list, fill = TRUE), "DataFrame")
+    sps <- cbind(res, sps)
+    if ("mz" %in% columns)
+        sps$mz <- NumericList(sps$mz, compress = FALSE)
+    if ("intensity" %in% columns)
+        sps$intensity <- NumericList(sps$intensity, compress = FALSE)
+    sps <- fillCoreSpectraVariables(sps, setdiff(core_vars, names(sps)))
+    extractCOLS(sps, columns)
+}
+
+#' Get the spectra data of a `MsBackendMzSpecLib` object
+#'
+#' @importFrom Spectra coreSpectraVariables fillCoreSpectraVariables
+#'
+#' @importFrom BiocParallel bplapply bpparam
+#'
+#' @importFrom data.table rbindlist
+#'
+#' @importFrom IRanges NumericList
+#'
+#' @importFrom S4Vectors DataFrame make_zero_col_DFrame as.data.frame cbind
+#'
+#' @importFrom methods as callNextMethod getMethod
+#'
+#' @noRd
+.spectra_data_par_spec <- function(x, columns = spectraVariables(x),
+                            BPPARAM = bpparam()) {
+    res <- getMethod("spectraData", "MsBackendCached")(x, columns = columns)
+    if (is.null(res))
+        res <- make_zero_col_DFrame(length(x))
+
+    read_peaks <- any(.BASE_PEAK_COLS %in% columns)
+    core_vars <- names(coreSpectraVariables())
+
+    sps_list <- lapply(seq_along(x@fileNames), function (f_i) {
+        idx <- x@index[x@index$file == f_i, ]
+        is_spectrum <- idx$kind == "Spectrum"
+        ## Get global AttributeSet = Spectrum
+        set_rows <- which(idx$attrset & is_spectrum)
+        metadata_all_spectrum <- setNames(lapply(set_rows, function(j) {
+            .parse_attributes(.read_block(x@fileNames[f_i],
+                                        idx$start[j], idx$end[j]))
+            }), idx$key[set_rows])
+
+        ## Get Metadata from single spectra
+        rows <- which(!idx$attrset & is_spectrum)
+        spectra_data <- bplapply(rows, function(j) {
+            r <- as(.spectrum_variables(as.integer(idx$key[j]),
+                        .read_block(x@fileNames[f_i], idx$start[j],
+                                    idx$peak_line[j]),
+                                metadata_all_spectrum), "DataFrame")
+            ## Read peaks table
+            if (read_peaks) {
+                p_tbl <- .peaks_table(idx$key[j], x@fileNames[f_i],
+                                        idx, peaksVariables(x))
+                if ("mz" %in% columns)
+                    r$mz <- NumericList(p_tbl$mz, compress = FALSE)
+                if ("intensity" %in% columns)
+                    r$intensity <- NumericList(p_tbl$intensity,
+                                                compress = FALSE)
+            }
+            as.data.frame(r)
+        }, BPPARAM = BPPARAM)
+        spectra_data <- rbindlist(spectra_data, fill = TRUE)
+        spectra_data$dataOrigin <- basename(x@fileNames[f_i])
+        spectra_data$dataStorage <- x@fileNames[f_i]
+        spectra_data
+    })
     sps <- as(rbindlist(sps_list, fill = TRUE), "DataFrame")
     sps <- cbind(res, sps)
     if ("mz" %in% columns)
