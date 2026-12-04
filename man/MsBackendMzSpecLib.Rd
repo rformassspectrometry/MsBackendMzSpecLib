@@ -17,6 +17,7 @@
 \alias{extractByIndex,MsBackendMzSpecLib,ANY-method}
 \alias{dataStorage,MsBackendMzSpecLib-method}
 \alias{$,MsBackendMzSpecLib-method}
+\alias{spectraNames,MsBackendMzSpecLib-method}
 \title{MsBackend for mzSpecLib files}
 \usage{
 MsBackendMzSpecLib()
@@ -44,6 +45,8 @@ MsBackendMzSpecLib()
 \S4method{dataStorage}{MsBackendMzSpecLib}(object)
 
 \S4method{$}{MsBackendMzSpecLib}(x, name)
+
+\S4method{spectraNames}{MsBackendMzSpecLib}(object)
 }
 \arguments{
 \item{object}{A \code{MsBackendMzSpecLib} object}
@@ -94,7 +97,7 @@ for more information on spectra attributes and the names and details for
 the individual controlled vocabulary (CV) terms.
 }
 \details{
-The \code{MsBackendMzSpecLib} is composed of three elements:
+The \code{MsBackendMzSpecLib} is composed of four elements:
 \itemize{
 \item \code{fileNames}: \code{character} vector with the associated files;
 \item \code{index}: \code{data.frame} with basic information for each section in the
@@ -104,6 +107,7 @@ start and end positions in the file and, if it is a spectrum, the start of
 the peak subsection;
 \item \code{header}: \code{data.frame} with the first parsed section of the file
 containing the file metadata.
+\item \code{peaksVariables}: \code{character} vector with the names of the peak variables.
 }
 }
 \section{Available methods}{
@@ -113,10 +117,17 @@ The methods listed below are specifically implemented for
 \code{MsBackendMzSpecLib}. The backend inherits and thus supports all other
 methods from the \link[Spectra:MsBackend]{Spectra::MsBackend} class.
 \itemize{
+\item \code{$}: access any of the \code{spectraVariables} of the backend.
+\item \code{[}: subset the backend. Only subsetting by element (\emph{row}/\code{i}) is
+allowed. First the \verb{@index} slot of \code{object} is subsetted and then the
+\code{fileNames} slots are subsetted accordingly.
 \item \code{backendInitialize()}: initializes \code{object} (the \code{MsBackendMzSpecLib}
 object) using mzSpecLib data files whose path is specified by \code{files}.
 This method is supposed to be called right after creating a
 \code{MsBackendMzSpecLib} object with \code{MsBackendMzSpecLib()} function.
+\item \code{dataStorage()}: gets a \code{character} of length equal to the number of
+spectra in \code{object} with the names of the original file where each
+spectrum is stored.
 \item \code{peaksData()}: gets the peak data of the spectra in the backend.
 Returns a \code{list} of \code{data.frame} with columns defined by parameter
 \code{columns} (which defaults to \code{columns = c("mz", "intensity")}. Use
@@ -127,6 +138,7 @@ backend. The length of the \code{list} is equal to the number of spectra in
 backend.
 \item \code{spectraData()}: gets spectra variables (specified by \code{columns}) from
 \code{object}.
+\item \code{spectraNames()}: gets the spectra names.
 \item \code{spectraVariables()}: returns a \code{character} vector with the spectra
 variables names of core spectra variables defined in the Spectra package
 and other additional variables contained in \code{object}.
@@ -140,7 +152,7 @@ by the \verb{spectraVariables,Spectra} method) are returned.
 ## List the mapping of spectra variables and mzSpecLib spectrum attributes
 spectraVariableMapping(MsBackendMzSpecLib())
 
-fl <- system.file("examples", "fetal_brain_tiny.mzspeclib.txt",
+fl <- system.file("examples", "fetal_brain_tiny.mzSpecLib.txt",
                  package = "MsBackendMzSpecLib")
 
 ## Create a MsBackend instance for that file

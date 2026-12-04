@@ -67,7 +67,7 @@ Other example files can be downloaded from
 
 ```{r initialize}
 ## Get the path/file name of the example file
-fl <- system.file("examples", "fetal_brain_tiny.mzspeclib.txt",
+fl <- system.file("examples", "fetal_brain_tiny.mzSpecLib.txt",
                     package = "MsBackendMzSpecLib")
 
 library(Spectra)
@@ -75,7 +75,7 @@ sps <- Spectra(fl, source = MsBackendMzSpecLib())
 sps
 ```
 
-We thus have access to all possible spectra variables within a file:
+We thus have access to the possible spectra variables within a file:
 
 ```{r spectra-variables}
 spectraVariables(sps)

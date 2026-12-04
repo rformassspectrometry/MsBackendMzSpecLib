@@ -190,6 +190,45 @@ MsBackendMzSpecLib <- function() {
     if (length(v)) v else NA_character_
 }
 
+#' Spectra varibles of a `MsBackendMzSpecLib` object.
+#'
+#' @param object A `MsBackendMzSpecLib` object.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @return `list` of spectra variables of the object.
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
+.spectra_variables <- function(object, BPPARAM = bpparam()) {
+    idx_tbl <- object@index
+    sps_list <- lapply(seq_along(object@fileNames), function (f_i) {
+        idx <- idx_tbl[idx_tbl$file == f_i, ]
+        ## Get global AttributeSet = Spectrum
+        set_rows <- which(idx$attrset & idx$kind == "Spectrum")
+        metadata_all_spectrum <- setNames(lapply(set_rows, function(j) {
+            .parse_attributes(.read_block(object@fileNames[f_i],
+                                        idx$start[j], idx$end[j]))
+            }), idx$key[set_rows])
+
+        ## Get Metadata from single spectra
+        rows <- which(!idx$attrset & idx$kind == "Spectrum")
+        spectra_vars <- bplapply(rows, function(j) {
+                spectra_data <- .spectrum_variables(as.integer(idx$key[j]),
+                            .read_block(object@fileNames[f_i], idx$start[j],
+                                        idx$peak_line[j]),
+                                    metadata_all_spectrum)
+                names(spectra_data)
+            }, BPPARAM = BPPARAM)
+        spectra_vars
+    })
+    c(unique(unlist(sps_list)), c("mz", "intensity",
+                                  "dataOrigin", "dataStorage"))
+}
+
 #' Spectra variables of one spectrum block (peaks are not parsed)
 #'
 #' @param scanIndex `integer(1)` with the scanIndex of the Spectrum.
@@ -244,9 +283,6 @@ MsBackendMzSpecLib <- function() {
     if ("peak_attribute" %in% names(spectra_data))
         spectra_data[spectra_data$peak_attribute == "NA",
                         "peak_attribute"] <- NA
-    # DataStorage, dataorigin == path file
-    # Mz = NumericList
-    # Intensity = NumericList
     spectra_data
 }
 
@@ -404,6 +440,60 @@ MsBackendMzSpecLib <- function() {
     peaks_data
 }
 
+#' Get the peaks variables of a `MsBackendMzSpecLib` object
+#'
+#' @param x A `MsBackendMzSpecLib` object.
+#'
+#' @param index `integer` with index of the spectra to get the peaks variables.
+#'     If `NULL` (default) use the precomputed `@peaksVariables` slot.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @return `character` of peaks variables for each spectrum.
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
+.peaks_variables <- function(x, index = NULL, BPPARAM = bpparam()) {
+    if (length(x@peaksVariables) & is.null(index)) {
+        x@peaksVariables
+    } else {
+        field <- "MS:1003254"
+        idx_tbl <- x@index
+        peaks_vars_list <- lapply(seq_along(x@fileNames), function (f_i) {
+            idx <- idx_tbl[idx_tbl$file == f_i, ]
+            ## Get global AttributeSet = Spectrum
+            set_rows <- which(idx$attrset & idx$kind == "Spectrum")
+            metadata_all_spectrum <- setNames(lapply(set_rows, function(j) {
+                mtd_all <- .parse_attributes(.read_block(x@fileNames[f_i],
+                                            idx$start[j], idx$end[j]))
+                mtd_all[mtd_all$accession == field, ]
+            }), idx$key[set_rows])
+
+            ## Get Metadata from single spectra
+            rows <- which(!idx$attrset & idx$kind == "Spectrum")
+            peaks_vars <- bplapply(rows, function(j) {
+                    peak_attr_line <- .read_block(x@fileNames[f_i],
+                                                    idx$start[j],
+                                                    idx$peak_line[j])
+                    if (any(grepl(field, peak_attr_line)) ||
+                            any(vapply(metadata_all_spectrum, nrow,
+                                        FUN.VALUE = integer(1)))) {
+                        df_vars <- .spectrum_variables(as.integer(idx$key[j]),
+                                            peak_attr_line,
+                                            metadata_all_spectrum)
+                        df_vars$peak_attribute
+                    } else {
+                        NA_character_
+                    }
+            }, BPPARAM = BPPARAM)
+        })
+        unlist(peaks_vars_list, recursive = FALSE)
+    }
+}
+
 #' Subset the `MsBackendMzSpecLib` by index `i`.
 #'
 #' `@index` slot is subset and ordered according to `i`.
@@ -419,6 +509,9 @@ MsBackendMzSpecLib <- function() {
 #'
 #' @noRd
 .subset_backend <- function(x, i) {
+    if(!length(i))
+        return(MsBackendMzSpecLib())
+
     idx <- x@index
     idx$sort_id <- seq_len(nrow(idx))
     sub_idx <- idx[grepl("^<Spectrum", idx$tag), ][i, , drop = FALSE]
@@ -435,6 +528,78 @@ MsBackendMzSpecLib <- function() {
     slot(x, "index", check = FALSE) <- sub_merge
     slot(x, "fileNames", check = FALSE) <- x@fileNames[unique(x@index$file)]
     x
+}
+
+#' Get the spectra data of a `MsBackendMzSpecLib` object
+#'
+#' @importFrom Spectra coreSpectraVariables fillCoreSpectraVariables
+#'
+#' @importFrom BiocParallel bplapply bpparam
+#'
+#' @importFrom data.table rbindlist
+#'
+#' @importFrom IRanges NumericList
+#'
+#' @importFrom S4Vectors DataFrame make_zero_col_DFrame as.data.frame
+#'
+#' @importFrom S4Vectors cbind extractCOLS
+#'
+#' @importFrom methods as callNextMethod getMethod
+#'
+#' @noRd
+.spectra_data <- function(x, columns = spectraVariables(x),
+                            BPPARAM = bpparam()) {
+    res <- getMethod("spectraData", "MsBackendCached")(x, columns = columns)
+    if (is.null(res))
+        res <- make_zero_col_DFrame(length(x))
+
+    read_peaks <- any(.BASE_PEAK_COLS %in% columns)
+    core_vars <- names(coreSpectraVariables())
+
+    sps_list <- lapply(seq_along(x@fileNames), function (f_i) {
+        idx <- x@index[x@index$file == f_i, ]
+        is_spectrum <- idx$kind == "Spectrum"
+        ## Get global AttributeSet = Spectrum
+        set_rows <- which(idx$attrset & is_spectrum)
+        metadata_all_spectrum <- setNames(lapply(set_rows, function(j) {
+            .parse_attributes(.read_block(x@fileNames[f_i],
+                                        idx$start[j], idx$end[j]))
+            }), idx$key[set_rows])
+
+        ## Get Metadata from single spectra
+        rows <- which(!idx$attrset & is_spectrum)
+        spectra_data <- bplapply(rows, function(j) {
+            r <- as(.spectrum_variables(as.integer(idx$key[j]),
+                        .read_block(x@fileNames[f_i], idx$start[j],
+                                    idx$peak_line[j]),
+                                metadata_all_spectrum), "DataFrame")
+            ## Read peaks table
+            if (read_peaks) {
+                p_tbl <- .peaks_table(idx$key[j], x@fileNames[f_i],
+                                        idx, peaksVariables(x))
+                if ("mz" %in% columns)
+                    r$mz <- NumericList(p_tbl$mz, compress = FALSE)
+                if ("intensity" %in% columns)
+                    r$intensity <- NumericList(p_tbl$intensity,
+                                                compress = FALSE)
+            }
+            as.data.frame(r)
+        }, BPPARAM = BPPARAM)
+        spectra_data <- rbindlist(spectra_data, fill = TRUE)
+        spectra_data$dataOrigin <- basename(x@fileNames[f_i])
+        spectra_data$dataStorage <- x@fileNames[f_i]
+        spectra_data
+    })
+    sps <- as(rbindlist(sps_list, fill = TRUE), "DataFrame")
+    sps <- cbind(res, sps)
+    if ("mz" %in% columns)
+        sps$mz <- NumericList(sps$mz, compress = FALSE)
+    if ("intensity" %in% columns)
+        sps$intensity <- NumericList(sps$intensity, compress = FALSE)
+    missing_core_vars <- setdiff(intersect(core_vars, columns), names(sps))
+    if (length(missing_core_vars))
+        sps <- fillCoreSpectraVariables(sps, missing_core_vars)
+    extractCOLS(sps, columns)
 }
 
 ## GLOBAL VARIABLES ------------------------------------------------------------

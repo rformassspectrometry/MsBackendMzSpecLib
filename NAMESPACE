@@ -17,14 +17,25 @@ importFrom(MetaboCoreUtils,
   translate
 )
 importFrom(MsCoreUtils,i2index)
-importFrom(S4Vectors,DataFrame)
-importFrom(Spectra,rbindlistWithRownames)
+importFrom(S4Vectors,
+  DataFrame,
+  as.data.frame,
+  cbind,
+  extractCOLS,
+  make_zero_col_DFrame
+)
+importFrom(Spectra,
+  coreSpectraVariables,
+  fillCoreSpectraVariables,
+  rbindlistWithRownames
+)
 importFrom(data.table,rbindlist)
 importFrom(dplyr,left_join)
 importFrom(methods,
   "slot<-",
   as,
   callNextMethod,
+  getMethod,
   new,
   show,
   validObject

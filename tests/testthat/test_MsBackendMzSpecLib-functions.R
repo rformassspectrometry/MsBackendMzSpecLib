@@ -51,9 +51,9 @@ test_that(".index_sections() works", {
                                  "Spectrum"))
     expect_equal(idx$attrset, c(FALSE, TRUE, FALSE, FALSE))
     expect_equal(idx$key, c(NA, "all", "1", "2"))
-    expect_equal(idx$start, c(1L, 5L, 7L, 16L))
-    expect_equal(idx$end, c(5L, 7L, 16L, Inf))
-    expect_equal(idx$peak_line, c(NA, NA, 13L, 18L))
+    expect_equal(idx$start, c(1L, 5L, 7L, 18L))
+    expect_equal(idx$end, c(5L, 7L, 18L, Inf))
+    expect_equal(idx$peak_line, c(NA, NA, 15L, 22L))
 
     ref <- .index_sections(small_file)
     for (cs in c(1, 2, 3, 7, 1e6))
@@ -77,10 +77,10 @@ test_that(".read_block() works", {
     expect_null(.read_block(small_file, 6, 6))
     expect_null(.read_block(small_file, 6, 5))
 
-    res <- .read_block(small_file, 16, Inf)
+    res <- .read_block(small_file, 18, Inf)
     expect_equal(res[1], "MS:1003061|library spectrum name=OTHER/3")
     expect_equal(res[length(res)], "300.3\t30\tb4")
-    expect_length(res, 3L)
+    expect_length(res, 5L)
 })
 
 test_that(".header_value() works", {
@@ -251,13 +251,13 @@ test_that(".merge_spectrum_mtd_section works", {
 })
 
 test_that(".split_by_tags works", {
-    section <- small_lines[8:12]
+    section <- small_lines[8:14]
     res <- .split_by_tags(section, .SPECTRUM_SECTION)
     expect_type(res, "list")
     expect_equal(names(res), c("Metadata", "<Analyte=1>", "<Interpretation=1>"))
-    expect_equal(res[["Metadata"]], section[1])
-    expect_equal(res[["<Analyte=1>"]], section[3])
-    expect_equal(res[["<Interpretation=1>"]], section[5])
+    expect_equal(res[["Metadata"]], section[c(1, 2, 3)])
+    expect_equal(res[["<Analyte=1>"]], section[5])
+    expect_equal(res[["<Interpretation=1>"]], section[7])
 
     ## No tags: everything is Metadata
     res2 <- .split_by_tags(section[c(1, 3)], .SPECTRUM_SECTION)
@@ -351,4 +351,11 @@ test_that(".peaks_table works", {
     expect_equal(p2$intensity, c(10, 20))
     expect_equal(p2$annotation, c("b2", "y3"))
     expect_equal(p2$optional_col, c(1, 2))
+})
+
+test_that(".peaks_variables works", {
+    be_test <- backendInitialize(MsBackendMzSpecLib(), small_file_opt,
+                                BPPARAM = BiocParallel::SerialParam())
+    pkv <- .peaks_variables(be_test, BPPARAM = BiocParallel::SerialParam())
+    expect_equal(pkv, c("mz", "intensity", "annotation", "optional_col"))
 })

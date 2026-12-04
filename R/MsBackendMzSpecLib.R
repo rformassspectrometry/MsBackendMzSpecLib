@@ -28,10 +28,20 @@
 #' `MsBackendMzSpecLib`. The backend inherits and thus supports all other
 #' methods from the [Spectra::MsBackend] class.
 #'
+#' - `$`: access any of the `spectraVariables` of the backend.
+#'
+#' - `[`: subset the backend. Only subsetting by element (*row*/`i`) is
+#'   allowed. First the `@index` slot of `object` is subsetted and then the
+#'   `fileNames` slots are subsetted accordingly.
+#'
 #' - `backendInitialize()`: initializes `object` (the `MsBackendMzSpecLib`
 #'   object) using mzSpecLib data files whose path is specified by `files`.
 #'   This method is supposed to be called right after creating a
 #'   `MsBackendMzSpecLib` object with `MsBackendMzSpecLib()` function.
+#'
+#' - `dataStorage()`: gets a `character` of length equal to the number of
+#'   spectra in `object` with the names of the original file where each
+#'   spectrum is stored.
 #'
 #' - `peaksData()`: gets the peak data of the spectra in the backend.
 #'   Returns a `list` of `data.frame` with columns defined by parameter
@@ -46,6 +56,8 @@
 #' - `spectraData()`: gets spectra variables (specified by `columns`) from
 #'   `object`.
 #'
+#' - `spectraNames()`: gets the spectra names.
+#'
 #' - `spectraVariables()`: returns a `character` vector with the spectra
 #'   variables names of core spectra variables defined in the Spectra package
 #'   and other additional variables contained in `object`.
@@ -53,7 +65,7 @@
 #'   by the `spectraVariables,Spectra` method) are returned.
 #'
 #' @details
-#' The `MsBackendMzSpecLib` is composed of three elements:
+#' The `MsBackendMzSpecLib` is composed of four elements:
 #' - `fileNames`: `character` vector with the associated files;
 #' - `index`: `data.frame` with basic information for each section in the
 #'   file. For each tag, it reports which tag it is, whether it is an
@@ -62,6 +74,7 @@
 #'   the peak subsection;
 #' - `header`: `data.frame` with the first parsed section of the file
 #'   containing the file metadata.
+#' - `peaksVariables`: `character` vector with the names of the peak variables.
 #'
 #'
 #' @param BPPARAM Parameter object defining the parallel processing
@@ -107,7 +120,7 @@
 #' ## List the mapping of spectra variables and mzSpecLib spectrum attributes
 #' spectraVariableMapping(MsBackendMzSpecLib())
 #'
-#' fl <- system.file("examples", "fetal_brain_tiny.mzspeclib.txt",
+#' fl <- system.file("examples", "fetal_brain_tiny.mzSpecLib.txt",
 #'                  package = "MsBackendMzSpecLib")
 #'
 #' ## Create a MsBackend instance for that file
@@ -125,7 +138,8 @@ setClass(
     contains = "MsBackendCached",
     slots = c(fileNames = "character",
               index = "data.frame",
-              header = "data.frame"),
+              header = "data.frame",
+              peaksVariables = "character"),
     prototype = prototype(
         fileNames = character(),
         index = data.frame(tag = character(), kind = character(),
@@ -135,6 +149,7 @@ setClass(
         header = data.frame(group = integer(), accession = character(),
                             name = character(), value = character(),
                             file = integer()),
+        peaksVariables = character(),
         readonly = TRUE,
         version = "0.1"))
 
@@ -143,7 +158,11 @@ setClass(
 #' @rdname MsBackendMzSpecLib
 setMethod("spectraVariables", "MsBackendMzSpecLib",
           function(object, ...) {
-              union(callNextMethod(object), .VARMAP$spectra_variable)
+              if (!length(object@spectraVariables)) {
+                  union(callNextMethod(object), .spectra_variables(object))
+              } else {
+                  callNextMethod(object)
+              }
           })
 
 #' @importMethodsFrom Spectra spectraVariableMapping
@@ -195,6 +214,7 @@ setMethod("backendInitialize", signature = "MsBackendMzSpecLib",
     object <- callNextMethod(
         object, nspectra = length(object),
         spectraVariables = spectraVariables(object))
+    object@peaksVariables <- peaksVariables(object)
     validObject(object)
     object
           })
@@ -223,59 +243,10 @@ setMethod("length", "MsBackendMzSpecLib", function(x) {
 #' @importMethodsFrom Spectra spectraData
 #'
 #' @rdname MsBackendMzSpecLib
-#'
-#' @importFrom data.table rbindlist
-#'
-#' @importFrom BiocParallel bplapply bpparam
-#'
-#' @importFrom IRanges NumericList
-#'
-#' @importFrom S4Vectors DataFrame
 setMethod("spectraData", "MsBackendMzSpecLib",
         function(object, columns = spectraVariables(object),
                  BPPARAM = bpparam()) {
-        idx_tbl <- object@index
-        sps_list <- bplapply(seq_along(object@fileNames), function (f_i) {
-            idx <- idx_tbl[idx_tbl$file == f_i, ]
-            ## Get global AttributeSet = Spectrum
-            set_rows <- which(idx$attrset & idx$kind == "Spectrum")
-            metadata_all_spectrum <- setNames(lapply(set_rows, function(j) {
-                .parse_attributes(.read_block(object@fileNames[f_i],
-                                            idx$start[j], idx$end[j]))
-                }), idx$key[set_rows])
-
-            ## Get Metadata from single spectra
-            rows <- which(!idx$attrset & idx$kind == "Spectrum")
-            spectra_data <- as.data.frame(rbindlist(
-                lapply(rows, function(j) {
-                    spectra_data <- .spectrum_variables(as.integer(idx$key[j]),
-                                .read_block(object@fileNames[f_i], idx$start[j],
-                                            idx$peak_line[j]),
-                                        metadata_all_spectrum)
-                    ## Read peaks table
-                    if (any(.BASE_PEAK_COLS %in% columns)) {
-                        p_tbl <- .peaks_table(idx$key[j], object@fileNames[f_i],
-                                            idx, peaksVariables(object,
-                                                        as.integer(idx$key[j])))
-                        if ("mz" %in% columns)
-                            spectra_data$mz <- list(p_tbl$mz)
-                        if ("intensity" %in% columns)
-                            spectra_data$intensity <- list(p_tbl$intensity)
-                    }
-                    spectra_data
-                }), fill = TRUE))
-            spectra_data$dataOrigin <- basename(object@fileNames[f_i])
-            spectra_data$dataStorage <- object@fileNames[f_i]
-            ## TODO: export optional columns by default?
-            cols <- intersect(columns, names(spectra_data))
-            spectra_data[cols]
-        }, BPPARAM = BPPARAM)
-        sps <- DataFrame(rbindlist(sps_list, fill = TRUE))
-        if ("mz" %in% columns)
-            sps$mz <- NumericList(sps$mz, compress = FALSE)
-        if ("intensity" %in% columns)
-            sps$intensity <- NumericList(sps$intensity, compress = FALSE)
-        sps
+            .spectra_data(object, columns = columns, BPPARAM = BPPARAM)
         })
 
 #' @importMethodsFrom Spectra peaksData
@@ -296,17 +267,14 @@ setMethod("peaksData", "MsBackendMzSpecLib",
                 idx <- idx_tbl[idx_tbl$file == f_i, ]
                 spectrum <- which(!idx$attrset & idx$kind == "Spectrum")
                 peaks_data <- bplapply(spectrum, function(s) {
-                    p_tbl <- .peaks_table(idx$key[s],
-                                        object@fileNames[f_i], idx,
-                                        peaksVariables(object,
-                                                    as.integer(idx$key[s])))
-                    p_tbl[make.names(intersect(columns,
-                                        peaksVariables(object,
-                                                    as.integer(idx$key[s]))))]
+                    peaks_var <- peaksVariables(object, as.integer(idx$key[s]))
+                    p_tbl <- .peaks_table(idx$key[s], object@fileNames[f_i],
+                                          idx, peaks_var)
+                    p_tbl[make.names(intersect(columns, peaks_var))]
                 }, BPPARAM = BPPARAM)
                 peaks_data
             })
-            if (length(sps_list) == 1) sps_list[[1]] else sps_list
+            unlist(sps_list, recursive = FALSE)
         })
 
 #' @importMethodsFrom Spectra peaksVariables
@@ -316,8 +284,7 @@ setMethod("peaksData", "MsBackendMzSpecLib",
 #' @importFrom stats na.omit
 setMethod("peaksVariables", "MsBackendMzSpecLib",
         function(object, index = NULL, ...) {
-            attrs <- as.character(
-                  spectraData(object, "peak_attribute")[["peak_attribute"]])
+            attrs <- as.character(.peaks_variables(object, index))
             if (!is.null(index)) {
                 attrs <- attrs[index]
                 if (anyNA(attrs))
@@ -353,7 +320,7 @@ setMethod("[", "MsBackendMzSpecLib", function(x, i, j, ..., drop = FALSE) {
 #'
 #' @rdname MsBackendMzSpecLib
 setMethod("dataStorage", "MsBackendMzSpecLib", function(object) {
-    if (length(f <- spectraData(object, "dataStorage")))
+    if (length(object) && length(f <- spectraData(object, "dataStorage")))
         f[, 1L]
     else character(0)
 })
@@ -365,3 +332,11 @@ setMethod("$", "MsBackendMzSpecLib", function(x, name) {
 
     spectraData(x, name)[, 1L]
 })
+
+#' @importMethodsFrom Spectra dataStorage
+#'
+#' @rdname MsBackendMzSpecLib
+setMethod("spectraNames", "MsBackendMzSpecLib", function(object) {
+    rownames(as.data.frame(spectraData(object)))
+})
+

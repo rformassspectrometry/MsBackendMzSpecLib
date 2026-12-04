@@ -17,6 +17,8 @@ small_lines <- c(
     "MS:1000511|ms level=2",
     "<Spectrum=1>",
     "MS:1003061|library spectrum name=PEPTIDE/2",
+    "[1]MS:1000894|retention time=1189.6",
+    "[1]UO:0000000|unit=UO:0000010|second",
     "<Analyte=1>",
     "MS:1000888|stripped peptide sequence=PEPTIDE",
     "<Interpretation=1>",
@@ -26,6 +28,8 @@ small_lines <- c(
     "200.2\t20\ty3",
     "<Spectrum=2>",
     "MS:1003061|library spectrum name=OTHER/3",
+    "[1]MS:1000894|retention time=1175.3",
+    "[1]UO:0000000|unit=UO:0000010|second",
     "<Peaks>",
     "300.3\t30\tb4"
 )
