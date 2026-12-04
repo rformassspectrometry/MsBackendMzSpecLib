@@ -7,6 +7,10 @@ MsBackendMzSpecLib <- function() {
     new("MsBackendMzSpecLib")
 }
 
+.length_txt <- function(x) {
+    sum(x@index$kind == "Spectrum" & !x@index$attrset)
+}
+
 #' @title Initialize MsBackendMzSpecLib object
 #'
 #' @description
@@ -43,6 +47,7 @@ MsBackendMzSpecLib <- function() {
     x@fileNames <- file
     x@index <- do.call(rbind, lapply(L, "[[", 1))
     x@header <- do.call(rbind, lapply(L, "[[", 2))
+    x@nspectra = .length_txt(x)
     x
 }
 
@@ -217,12 +222,14 @@ MsBackendMzSpecLib <- function() {
         ## Get Metadata from single spectra
         rows <- which(!idx$attrset & idx$kind == "Spectrum")
         spectra_vars <- bplapply(rows, function(j) {
-                spectra_data <- .spectrum_variables(as.integer(idx$key[j]),
+                mtd <- .merge_spectrum_mtd_section(
+                            as.integer(idx$key[j]),
                             .read_block(object@fileNames[f_i], idx$start[j],
                                         idx$peak_line[j]),
                                     metadata_all_spectrum)
+                spectra_data <- .spectrum_variables(as.integer(idx$key[j]), mtd)
                 names(spectra_data)
-            }, BPPARAM = BPPARAM)
+        }, BPPARAM = BPPARAM)
         spectra_vars
     })
     c(unique(unlist(sps_list)), c("mz", "intensity",
@@ -243,8 +250,8 @@ MsBackendMzSpecLib <- function() {
 #' @importFrom methods as
 #'
 #' @noRd
-.spectrum_variables <- function(scanIndex, lines, mtd_all_spectrum) {
-    mtd <- .merge_spectrum_mtd_section(scanIndex, lines, mtd_all_spectrum)
+.spectrum_variables <- function(scanIndex, mtd) {
+    # mtd <- .merge_spectrum_mtd_section(scanIndex, lines, mtd_all_spectrum)
     ## Aggregate optional columns of peaks table in a single row
     if(!all(is.na(val <- .header_value(mtd, "MS:1003254")))){
         mtd <- rbind(mtd[mtd$accession != "MS:1003254", ],
@@ -481,9 +488,12 @@ MsBackendMzSpecLib <- function() {
                     if (any(grepl(field, peak_attr_line)) ||
                             any(vapply(metadata_all_spectrum, nrow,
                                         FUN.VALUE = integer(1)))) {
-                        df_vars <- .spectrum_variables(as.integer(idx$key[j]),
+                        mtd <- .merge_spectrum_mtd_section(
+                                            as.integer(idx$key[j]),
                                             peak_attr_line,
                                             metadata_all_spectrum)
+                        df_vars <- .spectrum_variables(as.integer(idx$key[j]),
+                                                        mtd)
                         df_vars$peak_attribute
                     } else {
                         NA_character_
@@ -569,10 +579,12 @@ MsBackendMzSpecLib <- function() {
         ## Get Metadata from single spectra
         rows <- which(!idx$attrset & is_spectrum)
         spectra_data <- bplapply(rows, function(j) {
-            r <- as(.spectrum_variables(as.integer(idx$key[j]),
+            mtd <- .merge_spectrum_mtd_section(as.integer(idx$key[j]),
                         .read_block(x@fileNames[f_i], idx$start[j],
                                     idx$peak_line[j]),
-                                metadata_all_spectrum), "DataFrame")
+                                metadata_all_spectrum)
+            r <- as(.spectrum_variables(as.integer(idx$key[j]), mtd),
+                    "DataFrame")
             ## Read peaks table
             if (read_peaks) {
                 p_tbl <- .peaks_table(idx$key[j], x@fileNames[f_i],
@@ -600,6 +612,24 @@ MsBackendMzSpecLib <- function() {
     if (length(missing_core_vars))
         sps <- fillCoreSpectraVariables(sps, missing_core_vars)
     extractCOLS(sps, columns)
+}
+
+
+.peaks_data <- function(x, columns = c("mz", "intensity"),
+                        BPPARAM = bpparam()) {
+    idx_tbl <- x@index
+    sps_list <- lapply(seq_along(x@fileNames), function (f_i) {
+        idx <- idx_tbl[idx_tbl$file == f_i, ]
+        spectrum <- which(!idx$attrset & idx$kind == "Spectrum")
+        peaks_data <- bplapply(spectrum, function(s) {
+            peaks_var <- peaksVariables(x, as.integer(idx$key[s]))
+            p_tbl <- .peaks_table(idx$key[s], x@fileNames[f_i],
+                                    idx, peaks_var)
+            p_tbl[make.names(intersect(columns, peaks_var))]
+        }, BPPARAM = BPPARAM)
+        peaks_data
+    })
+    unlist(sps_list, recursive = FALSE)
 }
 
 ## GLOBAL VARIABLES ------------------------------------------------------------

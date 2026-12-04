@@ -167,10 +167,11 @@ test_that(".spectrum_variables works", {
         idx$key[rows])
 
     ## Spectrum 1
-    sv <- .spectrum_variables(1L, .read_block(be_test@fileNames[1],
+    mtd <- .merge_spectrum_mtd_section(1L, .read_block(be_test@fileNames[1],
                                             idx$start[3],
                                             idx$peak_line[3]),
                                 global_mtd)
+    sv <- .spectrum_variables(1L, mtd)
     expect_equal(nrow(sv), 1L)
     expect_equal(sv$scanIndex, 1L)
     expect_equal(sv$msLevel, 2L)
@@ -178,10 +179,11 @@ test_that(".spectrum_variables works", {
     expect_equal(sv$peak_attribute, "optional_col")
 
     ## Spectrum 2
-    sv2 <- .spectrum_variables(2L,
+    mtd2 <- .merge_spectrum_mtd_section(2L,
                                 .read_block(be_test@fileNames[1], idx$start[4],
                                             idx$peak_line[4]),
                                 global_mtd)
+    sv2 <- .spectrum_variables(2L, mtd2)
     expect_equal(sv2$scanIndex, 2L)
     expect_equal(sv2$library_spectrum_name, "OTHER/3")
 
@@ -190,7 +192,8 @@ test_that(".spectrum_variables works", {
             "MS:1000465|scan polarity=MS:1000130|positive scan",
             "MS:1000894|retention time=7",
             "MS:1000525|spectrum representation=MS:1000127|centroid spectrum")
-    sv3 <- .spectrum_variables(1L, own, global_mtd)
+    mtd3 <- .merge_spectrum_mtd_section(1L, own, global_mtd)
+    sv3 <- .spectrum_variables(1L, mtd3)
     expect_equal(sv3$msLevel, 1L)
     expect_equal(sv3$library_spectrum_name, "X/1")
 
@@ -199,7 +202,8 @@ test_that(".spectrum_variables works", {
             "MS:1000827|isolation window target m/z=500",
             "MS:1000828|isolation window lower offset=1.5",
             "MS:1000829|isolation window upper offset=2.5")
-    sv4 <- .spectrum_variables(1L, iw, global_mtd)
+    mtd4 <- .merge_spectrum_mtd_section(1L, iw, global_mtd)
+    sv4 <- .spectrum_variables(1L, mtd4)
     expect_equal(sv4$isolationWindowTargetMz, 500)
     expect_equal(sv4$isolationWindowLowerMz, 498.5)
     expect_equal(sv4$isolationWindowUpperMz, 502.5)

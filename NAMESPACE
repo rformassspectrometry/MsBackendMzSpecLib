@@ -29,7 +29,11 @@ importFrom(Spectra,
   fillCoreSpectraVariables,
   rbindlistWithRownames
 )
-importFrom(data.table,rbindlist)
+importFrom(data.table,
+  as.data.table,
+  cbindlist,
+  rbindlist
+)
 importFrom(dplyr,left_join)
 importFrom(methods,
   "slot<-",
