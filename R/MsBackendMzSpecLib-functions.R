@@ -537,6 +537,7 @@ MsBackendMzSpecLib <- function() {
 
     slot(x, "index", check = FALSE) <- sub_merge
     slot(x, "fileNames", check = FALSE) <- x@fileNames[unique(x@index$file)]
+    slot(x, "nspectra", check = FALSE) <- nrow(sub_merge)
     x
 }
 

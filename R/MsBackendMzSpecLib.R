@@ -159,7 +159,7 @@ setClass(
 setMethod("spectraVariables", "MsBackendMzSpecLib",
           function(object, ...) {
               if (!length(object@spectraVariables)) {
-                  if (nrow(object@index))
+                  if (!all(object@index$kind == ""))
                       union(callNextMethod(object), .spectra_variables(object))
                   else
                       union(callNextMethod(object),
@@ -182,7 +182,7 @@ setMethod("spectraVariableMapping", "MsBackendMzSpecLib",
 #' @importFrom methods validObject
 setValidity("MsBackendMzSpecLib", function(object) {
     msg <- NULL
-    if (nrow(object@index) &&
+    if (!all(object@index$kind == "") &&
         !all(object@index$file %in% seq_along(object@fileNames)))
         msg <- c(msg, "'index$file' must point into 'fileNames'")
     if (length(msg)) msg
@@ -258,7 +258,7 @@ setMethod("length", "MsBackendMzSpecLib", function(x) {
 setMethod("spectraData", "MsBackendMzSpecLib",
         function(object, columns = spectraVariables(object),
                  BPPARAM = bpparam()) {
-            if (nrow(object@index))
+            if (!all(object@index$kind == ""))
                 .spectra_data(object, columns = columns, BPPARAM = BPPARAM)
             else
                 .spectra_data_json(object, columns = columns, BPPARAM = BPPARAM)
@@ -277,7 +277,7 @@ setMethod("peaksData", "MsBackendMzSpecLib",
             if (!all(columns %in% peaksVariables(object)))
                 stop("Some of the requested columns are not available. Use ",
                     "peaksVariables() to list the supported columns.")
-            if(nrow(object@index))
+            if(!all(object@index$kind == ""))
                 .peaks_data(object, columns, BPPARAM)
             else
                 .peaks_data_json(object, columns, BPPARAM)
@@ -290,7 +290,7 @@ setMethod("peaksData", "MsBackendMzSpecLib",
 #' @importFrom stats na.omit
 setMethod("peaksVariables", "MsBackendMzSpecLib",
         function(object, index = NULL, ...) {
-            if (nrow(object@index))
+            if (!all(object@index$kind == ""))
                 attrs <- as.character(.peaks_variables(object, index))
             else
                 attrs <- as.character(.peaks_variables_json(object, index))
@@ -308,10 +308,13 @@ setMethod("peaksVariables", "MsBackendMzSpecLib",
 #' @rdname MsBackendMzSpecLib
 setMethod("extractByIndex", c("MsBackendMzSpecLib", "ANY"),
         function(object, i) {
-    object <- .subset_backend(object, i)
+    if (!all(object@index$kind == ""))
+        object <- .subset_backend(object, i)
+    else
+        object <- .subset_backend_json(object, i)
     object <- callNextMethod(object, i = i)
     object
-})
+        })
 
 #' @importFrom methods "slot<-"
 #'
@@ -346,6 +349,6 @@ setMethod("$", "MsBackendMzSpecLib", function(x, name) {
 #'
 #' @rdname MsBackendMzSpecLib
 setMethod("spectraNames", "MsBackendMzSpecLib", function(object) {
-    rownames(as.data.frame(spectraData(object)))
+    as.character(object@index$key)
 })
 

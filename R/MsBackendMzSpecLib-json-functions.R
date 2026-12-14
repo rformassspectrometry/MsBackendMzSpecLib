@@ -1,18 +1,6 @@
-json_schema <- "https://raw.githubusercontent.com/HUPO-PSI/mzSpecLib/master/specification/mzSpecLib_json.schema.json"
-
-
-## object@header == json@attributes
-## object@index == ?
-## object@peaksVariables ==
-## object@spectraVariables ==
-library(RcppSimdJson)
-
 ## Functions
 .length_json <- function(x) {
-    sum(vapply(x@fileNames, function(f) {
-        as.integer(system2("grep", c("-o", shQuote('"mzs"'),
-                            shQuote(f), "|", "wc", "-l"), stdout = TRUE))
-    }, integer(1)))
+    nrow(x@index)
 }
 
 .initialize_json <- function(x, file = character(), BPPARAM = bpparam()){
@@ -21,6 +9,7 @@ library(RcppSimdJson)
 
     x@fileNames <- file
     x@index <- do.call(rbind, lapply(L, "[[", 1))
+    x@index$key <- seq_len(.length_json(x))
     x@header <- do.call(rbind, lapply(L, "[[", 2))
     x@nspectra <- .length_json(x)
     x
@@ -33,7 +22,13 @@ library(RcppSimdJson)
                 c("accession", "name", "value", "group", "value_accession"))
     header$file <- i
 
-    list(index = data.frame(),
+    nspectra <- as.integer(system2("grep", c("-o", shQuote('"mzs"'),
+                            shQuote(file[i]), "|", "wc", "-l"), stdout = TRUE))
+
+    list(index = data.frame(file = rep(i, nspectra), tag = character(nspectra),
+                        kind = character(nspectra), attrset = logical(nspectra),
+                        key = character(nspectra), start = numeric(nspectra),
+                        end = numeric(nspectra)),
          header = header[, c("file", "group", "accession", "name", "value")])
 }
 
@@ -46,23 +41,25 @@ library(RcppSimdJson)
     core_vars <- names(coreSpectraVariables())
 
     mtd_list <- .read_json(x,
-                    c(sprintf("/spectra/%d/attributes", 0:(length(x) - 1)),
+                    c(sprintf("/spectra/%d/attributes", (x@index$key - 1)),
                       "/spectrum_attribute_sets"))
     sps_list <- bplapply(seq_along(mtd_list), function(f_i) {
         mtd <- mtd_list[[f_i]]
         N <- length(mtd)
         spectra_data <- lapply(seq_len(N-1), function(i) {
-            mtd_df <- .merge_spectrum_mtd_section_json(i, mtd[[i]], mtd[[N]])
-            r <- as(.spectrum_variables(i, mtd_df), "DataFrame")
+            s_idx <- x@index$key[i]
+            mtd_df <- .merge_spectrum_mtd_section_json(s_idx, mtd[[i]],
+                                                        mtd[[N]])
+            r <- as(.spectrum_variables(s_idx, mtd_df), "DataFrame")
             ## TODO: Read peaks table
             if (read_peaks) {
                 # p_tbl <- .peaks_data_json(x)
                 if ("mz" %in% columns)
                     r$mz <- NumericList(.read_json(x,
-                            sprintf("/spectra/%d/mzs", i-1)), compress = FALSE)
+                        sprintf("/spectra/%d/mzs", s_idx-1)), compress = FALSE)
                 if ("intensity" %in% columns)
                     r$intensity <- NumericList(.read_json(x,
-                            sprintf("/spectra/%d/intensities", i-1)),
+                            sprintf("/spectra/%d/intensities", s_idx-1)),
                                                 compress = FALSE)
             }
             as.data.frame(r)
@@ -97,15 +94,17 @@ library(RcppSimdJson)
 .spectra_variables_json <- function(object,
                                     BPPARAM = bpparam()) {
     mtd_list <- .read_json(object,
-                    c(sprintf("/spectra/%d/attributes", 0:(length(object) - 1)),
+                    c(sprintf("/spectra/%d/attributes", (object@index$key - 1)),
                       "/spectrum_attribute_sets"))
 
     sps_list <- bplapply(seq_along(mtd_list), function(f_i) {
         mtd <- mtd_list[[f_i]]
         N <- length(mtd)
         spectra_vars <- lapply(seq_len(N-1), function(i) {
-            mtd_df <- .merge_spectrum_mtd_section_json(i, mtd[[i]], mtd[[N]])
-            spectra_data <- .spectrum_variables(i, mtd_df)
+            s_idx <- object@index$key[i]
+            mtd_df <- .merge_spectrum_mtd_section_json(s_idx, mtd[[i]],
+                                                        mtd[[N]])
+            spectra_data <- .spectrum_variables(s_idx, mtd_df)
             names(spectra_data)
         })
         spectra_vars
@@ -168,20 +167,22 @@ library(RcppSimdJson)
     } else {
         ## Check presence annotation field
         peak_anno <- .read_json(x,
-                c(sprintf("/spectra/%d/peak_annotations", 0:(length(x) - 1))))
+                c(sprintf("/spectra/%d/peak_annotations",
+                            (x@index$key - 1))))
 
         ## Annotation field must be present if there are additional columns
         additional_cols <- if (any(!vapply(peak_anno, is.null, logical(1)))) {
             field <- "MS:1003254"
             mtd_list <- .read_json(x,
-                    c(sprintf("/spectra/%d/attributes", 0:(length(x) - 1)),
+                    c(sprintf("/spectra/%d/attributes", (x@index$key - 1)),
                       "/spectrum_attribute_sets"))
 
             peaks_vars_list <- bplapply(seq_along(mtd_list), function(f_i) {
                 mtd <- mtd_list[[f_i]]
                 N <- length(mtd)
                 lapply(seq_len(N-1), function(i) {
-                    mtd_df <- .merge_spectrum_mtd_section_json(i, mtd[[i]],
+                    s_idx <- x@index$key[i]
+                    mtd_df <- .merge_spectrum_mtd_section_json(s_idx, mtd[[i]],
                                                                 mtd[[N]])
                     if (field %in% mtd_df$accession) {
                         value_acc_match <- match(
@@ -210,13 +211,13 @@ library(RcppSimdJson)
     N <- length(x)
     col_query <- c(
         if("mz" %in% columns)
-            sprintf("/spectra/%d/mzs", 0:(N - 1)),
+            sprintf("/spectra/%d/mzs", (x@index$key - 1)),
         if("intensity" %in% columns)
-            sprintf("/spectra/%d/intensities", 0:(N - 1)),
+            sprintf("/spectra/%d/intensities", (x@index$key - 1)),
         if("annotation" %in% columns)
-            sprintf("/spectra/%d/peak_annotations", 0:(N - 1)),
+            sprintf("/spectra/%d/peak_annotations", (x@index$key - 1)),
         if(length(setdiff(columns, .BASE_PEAK_COLS)))
-            sprintf("/spectra/%d/aggregations", 0:(N - 1))
+            sprintf("/spectra/%d/aggregations", (x@index$key - 1))
     )
     peak_list_df <- .read_json(x, col_query)
 
@@ -227,7 +228,8 @@ library(RcppSimdJson)
             subset_idx <- (N * (seq_len(length(peak_table)/N)-1) + i)
             peak_dt <- cbindlist(lapply(peak_table[subset_idx], as.data.table))
 
-            peaks_var <- peaksVariables(x, i)[seq_len(ncol(peak_dt))]
+            peaks_var <- peaksVariables(x,
+                                        x@index$key[i])[seq_len(ncol(peak_dt))]
             peak_dt <- setNames(peak_dt,
                                 make.names(peaks_var))
 
@@ -237,4 +239,33 @@ library(RcppSimdJson)
         peaks_data
     }, BPPARAM = BPPARAM)
     unlist(sps_list, recursive = FALSE)
+}
+
+#' Subset the `MsBackendMzSpecLib` by index `i`.
+#'
+#' `@index` slot is subset and ordered according to `i`.
+#' `@fileNames` is only subset but **not** re-ordered!
+#'
+#' @param x `MsBackendMzSpecLib`
+#'
+#' @param i `integer` vector with the **same** length than `x`.
+#'
+#' @return subset `MsBackendMzSpecLib`.
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
+.subset_backend_json <- function(x, i) {
+    if(!length(i))
+        return(MsBackendMzSpecLib())
+
+    idx <- x@index
+    sub_idx <- idx[i, , drop = FALSE]
+    if (all(is.na(sub_idx)))
+        stop("subscript out of bounds")
+
+    slot(x, "index", check = FALSE) <- sub_idx
+    slot(x, "fileNames", check = FALSE) <- x@fileNames[unique(x@index$file)]
+    slot(x, "nspectra", check = FALSE) <- nrow(sub_idx)
+    x
 }
