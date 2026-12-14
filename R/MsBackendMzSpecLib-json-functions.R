@@ -1,8 +1,47 @@
-## Functions
+#' Number of spectra of a `MsBackendMzSpecLib` object (JSON format)
+#'
+#' In the JSON format object each row of the `@index` slot corresponds to one
+#' spectrum.
+#'
+#' @param x `MsBackendMzSpecLib` object.
+#'
+#' @return `integer(1)` with the number of spectra.
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
 .length_json <- function(x) {
     nrow(x@index)
 }
 
+#' @title Initialize MsBackendMzSpecLib object from mzSpecLib JSON files
+#'
+#' @description
+#'
+#' Initialize the `MsBackendMzSpecLib` object `x` from mzSpecLib JSON files:
+#' - iterate over the files and, for each file, read the library header and
+#'   build the spectra index.
+#' - combine the per-file indices in the `@index` slot and  the per-file
+#'   headers in the `@header` slot.
+#' - store the number of spectra in the `@nspectra` slot.
+#'
+#' @param x `MsBackendMzSpecLib` object.
+#'
+#' @param file `character` specifying mzSpecLib JSON file names.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @author Gabriele Tomè
+#'
+#' @importFrom BiocParallel bplapply
+#'
+#' @importFrom BiocParallel bpparam
+#'
+#' @return initialized `MsBackendMzSpecLib` object
+#'
+#' @noRd
 .initialize_json <- function(x, file = character(), BPPARAM = bpparam()){
     L <- bplapply(seq_len(length(file)), .open_mzspeclib_json,
                     file = file, BPPARAM = BPPARAM)
@@ -15,7 +54,32 @@
     x
 }
 
-#' Import one file: tag index, header and spectra variables
+#' Import one mzSpecLib JSON file: spectra index and library header
+#' Reads the library-level attributes (JSON pointer `"/attributes"`) as the
+#' header and counts the spectra of the file by the number of `"mzs"` fields
+#' (one per spectrum), without parsing the spectra themselves.
+#'
+#' @param i `integer(1)` index of the file to import in `file`.
+#'
+#' @param file `character` with the paths of the mzSpecLib JSON files.
+#'
+#' @return `list` with 2 elements:
+#'     - `index`: `data.frame` with one row per spectrum and columns `file`
+#'           (file index `i`), `tag`, `kind`, `attrset`, `key`, `start`
+#'           and `end`. Only `file` is filled; the other columns are empty
+#'           placeholders, kept for consistency with the text format index.
+#'     - `header`: `data.frame` with the library attributes and columns
+#'           `file`, `group`, `accession`, `name` and `value`.
+#'
+#' @note The spectra are counted with the system `grep` and `wc` commands,
+#'     so they must be available on the system.
+#'
+#' @importFrom RcppSimdJson fload
+#'
+#' @importFrom stats setNames
+#'
+#' @author Gabriele Tomè
+#'
 #' @noRd
 .open_mzspeclib_json <- function(i, file) {
     header <- setNames(fload(file[i], query = "/attributes"),
@@ -32,6 +96,43 @@
          header = header[, c("file", "group", "accession", "name", "value")])
 }
 
+#' Get the spectra data of a `MsBackendMzSpecLib` object (JSON format)
+#'
+#' For each file, reads the attributes of each spectrum and the global
+#' `spectrum_attribute_sets`, merges them and converts them into spectra
+#' variables. The `dataOrigin` and `dataStorage` variables are set from
+#' the file names.
+#'
+#' @param x `MsBackendMzSpecLib` object.
+#'
+#' @param columns `character` with the spectra variables to return. Defaults
+#'     to `spectraVariables(x)`.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @return `DataFrame` with one row per spectrum and the spectra variables
+#'     defined in `columns` as columns. Missing core spectra variables are
+#'     filled with `NA`.
+#'
+#' @author Gabriele Tomè
+#'
+#' @importFrom Spectra coreSpectraVariables fillCoreSpectraVariables
+#'
+#' @importFrom BiocParallel bplapply bpparam
+#'
+#' @importFrom data.table rbindlist
+#'
+#' @importFrom IRanges NumericList
+#'
+#' @importFrom S4Vectors DataFrame make_zero_col_DFrame as.data.frame
+#'
+#' @importFrom S4Vectors cbind extractCOLS
+#'
+#' @importFrom methods as getMethod
+#'
+#' @noRd
 .spectra_data_json <- function(x, columns = spectraVariables(x),
                             BPPARAM = bpparam()) {
     res <- getMethod("spectraData", "MsBackendCached")(x, columns = columns)
@@ -82,6 +183,27 @@
     extractCOLS(sps, columns)
 }
 
+#' Query the mzSpecLib JSON files of a `MsBackendMzSpecLib` object
+#'
+#' Reads the elements selected by the JSON pointer(s) `query` from all the
+#' files of `x`. Queries that cannot be resolved do not raise an error.
+#'
+#' @param x `MsBackendMzSpecLib` object.
+#'
+#' @param query `character` with the JSON pointer(s) to read (e.g.
+#'     `"/spectra/0/attributes"`).
+#'
+#' @return named `list` with one element per file (names are the file
+#'     names). Each element contains the result of the query, or a `list`
+#'     with one element per query if more than one is provided.
+#'
+#' @importFrom RcppSimdJson fload
+#'
+#' @importFrom stats setNames
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
 .read_json <- function(x, query) {
     mtd <- fload(x@fileNames, query = query, query_error_ok = TRUE)
     if (length(x@fileNames) == 1){
@@ -91,6 +213,19 @@
         mtd
 }
 
+#' Spectra variables of a `MsBackendMzSpecLib` object (JSON format).
+#'
+#' @param object A `MsBackendMzSpecLib` object.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @return `character` with the unique spectra variables of the object.
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
 .spectra_variables_json <- function(object,
                                     BPPARAM = bpparam()) {
     mtd_list <- .read_json(object,
@@ -113,7 +248,25 @@
                                   "dataOrigin", "dataStorage"))
 }
 
+#' Merge global spectrum metadata with spectrum specific metadata (JSON
+#' format)
+#'
+#' @param scanIndex `integer(1)` with the scanIndex of the Spectrum.
+#'
+#' @param mtd_spectra `data.frame` with the attributes of the spectrum.
+#'
+#' @param mtd_all_spectrum named `list` of `data.frame`s with the general
+#'     spectrum attribute sets (`"/spectrum_attribute_sets"`).
+#'
+#' @return `data.frame` with merged and filtered spectrum metadata, with
+#'     columns `group`, `accession`, `name`, `value`, `spectra_variable` and
+#'     `repeatable`.
+#'
 #' @importFrom data.table rbindlist
+#'
+#' @importFrom dplyr left_join
+#'
+#' @importFrom stats setNames
 #'
 #' @noRd
 .merge_spectrum_mtd_section_json <- function(scanIndex, mtd_spectra,
@@ -160,7 +313,28 @@
     mtd
 }
 
-
+#' Get the peaks variables of a `MsBackendMzSpecLib` object (JSON format)
+#'
+#' The additional peaks variables are defined only for spectra that have a
+#' `peak_annotations` field; they are taken from the `peak attribute`
+#' (`MS:1003254`) terms of the merged spectrum metadata.
+#'
+#' @param x A `MsBackendMzSpecLib` object.
+#'
+#' @param index `integer` with index of the spectra to get the peaks variables.
+#'     If `NULL` (default) use the precomputed `@peaksVariables` slot.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @return `character` of peaks variables for each spectrum, in the format
+#'     `"<value accession>|<value>"` with multiple variables separated by
+#'     `"&&"`; `NA` for spectra without additional peaks variables.
+#'
+#' @author Gabriele Tomè
+#'
+#' @noRd
 .peaks_variables_json <- function(x, index = NULL, BPPARAM = bpparam()) {
     if (length(x@peaksVariables) & is.null(index)) {
         x@peaksVariables
@@ -203,7 +377,32 @@
     }
 }
 
+#' Get the peaks data of a `MsBackendMzSpecLib` object (JSON format)
+#'
+#' Reads the requested peaks variables of each spectrum from the JSON fields
+#' `mzs` (`"mz"`), `intensities` (`"intensity"`), `peak_annotations`
+#' (`"annotation"`) and `aggregations` (any other peaks variable), and binds
+#' them column-wise in one table per spectrum.
+#'
+#' @param x A `MsBackendMzSpecLib` object.
+#'
+#' @param columns `character` with the peaks variables to return. Defaults
+#'     to `c("mz", "intensity")`.
+#'
+#' @param BPPARAM Parameter object defining the parallel processing
+#'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
+#'   See [BiocParallel::bpparam()] for more information.
+#'
+#' @return `list` of `data.frame`s, one per spectrum, with the peaks
+#'     variables defined in `columns`.
+#'
+#' @author Gabriele Tomè
+#'
+#' @importFrom BiocParallel bplapply bpparam
+#'
 #' @importFrom data.table cbindlist as.data.table
+#'
+#' @importFrom stats setNames
 #'
 #' @noRd
 .peaks_data_json <- function(x, columns = c("mz", "intensity"),

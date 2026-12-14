@@ -458,7 +458,9 @@ MsBackendMzSpecLib <- function() {
 #'   setup to import data in parallel. Defaults to `BPPARAM = bpparam()`.
 #'   See [BiocParallel::bpparam()] for more information.
 #'
-#' @return `character` of peaks variables for each spectrum.
+#' @return `character` of peaks variables for each spectrum, in the format
+#'     `"<value accession>|<value>"` with multiple variables separated by
+#'     `"&&"`; `NA` for spectra without additional peaks variables.
 #'
 #' @author Gabriele Tomè
 #'

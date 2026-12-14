@@ -17,6 +17,7 @@ importFrom(MetaboCoreUtils,
   translate
 )
 importFrom(MsCoreUtils,i2index)
+importFrom(RcppSimdJson,fload)
 importFrom(S4Vectors,
   DataFrame,
   as.data.frame,
