@@ -363,3 +363,8 @@ test_that(".peaks_variables works", {
     pkv <- .peaks_variables(be_test, BPPARAM = BiocParallel::SerialParam())
     expect_equal(pkv, c("mz", "intensity", "annotation", "optional_col"))
 })
+
+test_that(".subset_backend works", {
+    expect_equal(.subset_backend(be, NULL), MsBackendMzSpecLib())
+    expect_error(.subset_backend(be, 100L), "subscript out of bounds")
+})

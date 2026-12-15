@@ -48,7 +48,6 @@
 
     x@fileNames <- file
     x@index <- do.call(rbind, lapply(L, "[[", 1))
-    x@index$key <- seq_len(.length_json(x))
     x@header <- do.call(rbind, lapply(L, "[[", 2))
     x@nspectra <- .length_json(x)
     x
@@ -91,7 +90,7 @@
 
     list(index = data.frame(file = rep(i, nspectra), tag = character(nspectra),
                         kind = character(nspectra), attrset = logical(nspectra),
-                        key = character(nspectra), start = numeric(nspectra),
+                        key = seq_len(nspectra), start = numeric(nspectra),
                         end = numeric(nspectra)),
          header = header[, c("file", "group", "accession", "name", "value")])
 }
@@ -141,27 +140,27 @@
     read_peaks <- any(.BASE_PEAK_COLS %in% columns)
     core_vars <- names(coreSpectraVariables())
 
-    mtd_list <- .read_json(x,
-                    c(sprintf("/spectra/%d/attributes", (x@index$key - 1)),
-                      "/spectrum_attribute_sets"))
-    sps_list <- bplapply(seq_along(mtd_list), function(f_i) {
-        mtd <- mtd_list[[f_i]]
+    files <- unique(x@index$file)
+    sps_list <- bplapply(seq_along(files), function(f_i) {
+        idx_file <- x@index[x@index$file == f_i, ]
+        mtd <- .read_json(x,
+                    c(sprintf("/spectra/%d/attributes", idx_file$key - 1),
+                      "/spectrum_attribute_sets"), FALSE)[[f_i]]
         N <- length(mtd)
         spectra_data <- lapply(seq_len(N-1), function(i) {
-            s_idx <- x@index$key[i]
-            mtd_df <- .merge_spectrum_mtd_section_json(s_idx, mtd[[i]],
+            idx_si <- idx_file$key[i]
+            mtd_df <- .merge_spectrum_mtd_section_json(idx_si, mtd[[i]],
                                                         mtd[[N]])
-            r <- as(.spectrum_variables(s_idx, mtd_df), "DataFrame")
-            ## TODO: Read peaks table
+            r <- as(.spectrum_variables(idx_si, mtd_df), "DataFrame")
             if (read_peaks) {
-                # p_tbl <- .peaks_data_json(x)
                 if ("mz" %in% columns)
                     r$mz <- NumericList(.read_json(x,
-                        sprintf("/spectra/%d/mzs", s_idx-1)), compress = FALSE)
+                        sprintf("/spectra/%d/mzs", idx_si-1))[[f_i]],
+                        compress = FALSE)
                 if ("intensity" %in% columns)
                     r$intensity <- NumericList(.read_json(x,
-                            sprintf("/spectra/%d/intensities", s_idx-1)),
-                                                compress = FALSE)
+                        sprintf("/spectra/%d/intensities", idx_si-1))[[f_i]],
+                        compress = FALSE)
             }
             as.data.frame(r)
         })
@@ -169,7 +168,7 @@
         spectra_data$dataOrigin <- basename(x@fileNames[f_i])
         spectra_data$dataStorage <- x@fileNames[f_i]
         spectra_data
-    })
+    }, BPPARAM = BPPARAM)
 
     sps <- as(rbindlist(sps_list, fill = TRUE), "DataFrame")
     sps <- cbind(res, sps)
@@ -193,6 +192,9 @@
 #' @param query `character` with the JSON pointer(s) to read (e.g.
 #'     `"/spectra/0/attributes"`).
 #'
+#' @param clean `logical(1)` remove from the results the `NULL` values generated
+#'     by queries that cannot be resolved. (Default: `TRUE`)
+#'
 #' @return named `list` with one element per file (names are the file
 #'     names). Each element contains the result of the query, or a `list`
 #'     with one element per query if more than one is provided.
@@ -204,13 +206,17 @@
 #' @author Gabriele Tomè
 #'
 #' @noRd
-.read_json <- function(x, query) {
+.read_json <- function(x, query, clean = TRUE) {
     mtd <- fload(x@fileNames, query = query, query_error_ok = TRUE)
     if (length(x@fileNames) == 1){
         mtd_l <- list(mtd)
-        setNames(mtd_l, basename(x@fileNames))
+        res <- setNames(mtd_l, basename(x@fileNames))
     } else
-        mtd
+        res <- mtd
+    if (clean)
+        lapply(res, function(r) Filter(Negate(is.null), r))
+    else
+        res
 }
 
 #' Spectra variables of a `MsBackendMzSpecLib` object (JSON format).
@@ -236,7 +242,7 @@
         mtd <- mtd_list[[f_i]]
         N <- length(mtd)
         spectra_vars <- lapply(seq_len(N-1), function(i) {
-            s_idx <- object@index$key[i]
+            s_idx <- object@index[object@index$file == f_i, ]$key[i]
             mtd_df <- .merge_spectrum_mtd_section_json(s_idx, mtd[[i]],
                                                         mtd[[N]])
             spectra_data <- .spectrum_variables(s_idx, mtd_df)
@@ -271,11 +277,15 @@
 #' @noRd
 .merge_spectrum_mtd_section_json <- function(scanIndex, mtd_spectra,
                                              mtd_all_spectrum){
+    base_mtd_df <- data.frame("cv_param_group" = integer(),
+                        "accession" = character(), "name" = character(),
+                        "value" = character(), "spectra_variable" = character())
     mtd_spectra$spectra_variable <-
                 spectraVariableFromCvTerm(mtd_spectra$accession)
     if(is.list(mtd_spectra$value))
         mtd_spectra$value <- unlist(mtd_spectra$value, recursive = FALSE)
 
+    mtd_spectra <- rbindlist(list(base_mtd_df, mtd_spectra), fill = TRUE)
     ## Precedence: own terms > AttributeSet from last to first
     ## Attribute set name: "MS:1003212"
     ## Need to merge by spectrum Id and attribute set name
@@ -288,7 +298,12 @@
                         names(mtd_all_spectrum))], fill = TRUE)
         mtd_global$spectra_variable <-
                     spectraVariableFromCvTerm(mtd_global$accession)
-        mtd_spectra <- rbind(mtd_spectra, mtd_global)
+        mtd_spectra <- rbindlist(list(mtd_spectra, mtd_global), fill = TRUE)
+    }
+    if (any(cv_term <- !is.na(mtd_spectra$value_accession))) {
+        mtd_spectra[cv_term, "value"] <- paste0(
+                        mtd_spectra[cv_term, ]$value_accession, "|",
+                        mtd_spectra[cv_term, ]$value)
     }
     mtd_spectra <- setNames(mtd_spectra[, c("cv_param_group", "accession",
                                         "name", "value", "spectra_variable")],
@@ -359,13 +374,9 @@
                     mtd_df <- .merge_spectrum_mtd_section_json(s_idx, mtd[[i]],
                                                                 mtd[[N]])
                     if (field %in% mtd_df$accession) {
-                        value_acc_match <- match(
-                                    mtd_df[mtd_df$accession == field, "value"],
-                                    mtd[[i]]$value)
-                        value_acc <- mtd[[i]][value_acc_match,
-                                              "value_accession"]
-                        unique(paste0(value_acc, "|",
-                               mtd_df[mtd_df$accession == field, "value"], collapse = "&&"))
+                        unique(paste0(
+                            mtd_df[mtd_df$accession == field, "value"],
+                            collapse = "&&"))
                     } else
                         NA_character_
                 })
@@ -407,7 +418,6 @@
 #' @noRd
 .peaks_data_json <- function(x, columns = c("mz", "intensity"),
                             BPPARAM = bpparam()) {
-    N <- length(x)
     col_query <- c(
         if("mz" %in% columns)
             sprintf("/spectra/%d/mzs", (x@index$key - 1)),
@@ -418,11 +428,11 @@
         if(length(setdiff(columns, .BASE_PEAK_COLS)))
             sprintf("/spectra/%d/aggregations", (x@index$key - 1))
     )
-    peak_list_df <- .read_json(x, col_query)
+    peak_list_df <- .read_json(x, col_query, clean = FALSE)
 
     sps_list <- bplapply(seq_along(peak_list_df), function (f_i) {
         peak_table <- peak_list_df[[f_i]]
-
+        N <- nrow(x@index[x@index$file == f_i, ])
         peaks_data <- lapply(seq_len(N), function(i) {
             subset_idx <- (N * (seq_len(length(peak_table)/N)-1) + i)
             peak_dt <- cbindlist(lapply(peak_table[subset_idx], as.data.table))

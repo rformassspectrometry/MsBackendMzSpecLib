@@ -157,13 +157,14 @@ setClass(
 #'
 #' @rdname MsBackendMzSpecLib
 setMethod("spectraVariables", "MsBackendMzSpecLib",
-          function(object, ...) {
+          function(object, ..., BPPARAM = bpparam()) {
               if (!length(object@spectraVariables)) {
                   if (!all(object@index$kind == ""))
-                      union(callNextMethod(object), .spectra_variables(object))
+                      union(callNextMethod(object),
+                            .spectra_variables(object, BPPARAM))
                   else
                       union(callNextMethod(object),
-                            .spectra_variables_json(object))
+                            .spectra_variables_json(object, BPPARAM))
               } else {
                   callNextMethod(object)
               }
@@ -289,11 +290,12 @@ setMethod("peaksData", "MsBackendMzSpecLib",
 #'
 #' @importFrom stats na.omit
 setMethod("peaksVariables", "MsBackendMzSpecLib",
-        function(object, index = NULL, ...) {
+        function(object, index = NULL, ..., BPPARAM = bpparam()) {
             if (!all(object@index$kind == ""))
-                attrs <- as.character(.peaks_variables(object, index))
+                attrs <- as.character(.peaks_variables(object, index, BPPARAM))
             else
-                attrs <- as.character(.peaks_variables_json(object, index))
+                attrs <- as.character(.peaks_variables_json(object, index,
+                                                            BPPARAM))
             if (!is.null(index)) {
                 attrs <- attrs[index]
                 if (anyNA(attrs))
@@ -349,6 +351,6 @@ setMethod("$", "MsBackendMzSpecLib", function(x, name) {
 #'
 #' @rdname MsBackendMzSpecLib
 setMethod("spectraNames", "MsBackendMzSpecLib", function(object) {
-    as.character(object@index$key)
+    rownames(as.data.frame(spectraData(object)))
 })
 
