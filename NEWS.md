@@ -1,5 +1,13 @@
 # MsBackendMzSpecLib 0.97
 
+## Changes in 0.97.6
+
+- Add MzSpecLib json reader.
+- Refactor `MzSpecLib` methods to include JSON.
+- Update tests and documentation.
+- Fix CV term `"intensity unit"`.
+- Add man package level.
+
 ## Changes in 0.97.5
 
 - Refactor `spectraVariables()` to get only the spectra variable in the file.

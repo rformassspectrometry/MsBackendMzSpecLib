@@ -17,6 +17,7 @@ importFrom(MetaboCoreUtils,
   translate
 )
 importFrom(MsCoreUtils,i2index)
+importFrom(RcppSimdJson,fload)
 importFrom(S4Vectors,
   DataFrame,
   as.data.frame,
@@ -29,7 +30,11 @@ importFrom(Spectra,
   fillCoreSpectraVariables,
   rbindlistWithRownames
 )
-importFrom(data.table,rbindlist)
+importFrom(data.table,
+  as.data.table,
+  cbindlist,
+  rbindlist
+)
 importFrom(dplyr,left_join)
 importFrom(methods,
   "slot<-",
