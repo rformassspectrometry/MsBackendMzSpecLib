@@ -183,8 +183,7 @@ setMethod("spectraVariableMapping", "MsBackendMzSpecLib",
 #' @importFrom methods validObject
 setValidity("MsBackendMzSpecLib", function(object) {
     msg <- NULL
-    if (!all(object@index$kind == "") &&
-        !all(object@index$file %in% seq_along(object@fileNames)))
+    if (!all(object@index$file %in% seq_along(object@fileNames)))
         msg <- c(msg, "'index$file' must point into 'fileNames'")
     if (length(msg)) msg
     else TRUE

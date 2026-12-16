@@ -65,13 +65,11 @@
 #' @return `list` with 2 elements:
 #'     - `index`: `data.frame` with one row per spectrum and columns `file`
 #'           (file index `i`), `tag`, `kind`, `attrset`, `key`, `start`
-#'           and `end`. Only `file` is filled; the other columns are empty
-#'           placeholders, kept for consistency with the text format index.
+#'           and `end`. Only `file` and `key` is filled; the other columns are
+#'           empty placeholders, kept for consistency with the text format
+#'           index.
 #'     - `header`: `data.frame` with the library attributes and columns
 #'           `file`, `group`, `accession`, `name` and `value`.
-#'
-#' @note The spectra are counted with the system `grep` and `wc` commands,
-#'     so they must be available on the system.
 #'
 #' @importFrom RcppSimdJson fload
 #'
@@ -85,8 +83,7 @@
                 c("accession", "name", "value", "group", "value_accession"))
     header$file <- i
 
-    nspectra <- as.integer(system2("grep", c("-o", shQuote('"mzs"'),
-                            shQuote(file[i]), "|", "wc", "-l"), stdout = TRUE))
+    nspectra <- as.integer(nrow(fload(file[i], query = "/spectra")))
 
     list(index = data.frame(file = rep(i, nspectra), tag = character(nspectra),
                         kind = character(nspectra), attrset = logical(nspectra),
