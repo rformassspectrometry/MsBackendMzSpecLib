@@ -157,9 +157,14 @@ setClass(
 #'
 #' @rdname MsBackendMzSpecLib
 setMethod("spectraVariables", "MsBackendMzSpecLib",
-          function(object, ...) {
+          function(object, ..., BPPARAM = bpparam()) {
               if (!length(object@spectraVariables)) {
-                  union(callNextMethod(object), .spectra_variables(object))
+                  if (!all(object@index$kind == ""))
+                      union(callNextMethod(object),
+                            .spectra_variables(object, BPPARAM))
+                  else
+                      union(callNextMethod(object),
+                            .spectra_variables_json(object, BPPARAM))
               } else {
                   callNextMethod(object)
               }
@@ -178,8 +183,7 @@ setMethod("spectraVariableMapping", "MsBackendMzSpecLib",
 #' @importFrom methods validObject
 setValidity("MsBackendMzSpecLib", function(object) {
     msg <- NULL
-    if (nrow(object@index) &&
-        !all(object@index$file %in% seq_along(object@fileNames)))
+    if (!all(object@index$file %in% seq_along(object@fileNames)))
         msg <- c(msg, "'index$file' must point into 'fileNames'")
     if (length(msg)) msg
     else TRUE
@@ -208,12 +212,20 @@ setMethod("backendInitialize", signature = "MsBackendMzSpecLib",
     if (length(msg))
         stop(msg, call. = FALSE)
 
-    object <- .initialize(object, files, BPPARAM)
+    ## TODO: improve check
+    if (all(endsWith(files, ".json"))) {
+        object <- .initialize_json(object, files, BPPARAM)
+        object <- callNextMethod(
+            object, nspectra = length(object),
+            spectraVariables = spectraVariables(object))
+    } else {
+        object <- .initialize(object, files, BPPARAM)
 
-    ## Initialize cached backend
-    object <- callNextMethod(
-        object, nspectra = length(object),
-        spectraVariables = spectraVariables(object))
+        ## Initialize cached backend
+        object <- callNextMethod(
+            object, nspectra = length(object),
+            spectraVariables = spectraVariables(object))
+    }
     object@peaksVariables <- peaksVariables(object)
     validObject(object)
     object
@@ -225,7 +237,7 @@ setMethod("backendInitialize", signature = "MsBackendMzSpecLib",
 setMethod("show", "MsBackendMzSpecLib", function(object) {
     ver <- .header_value(object@header, "MS:1003190")[1L] ## library version
     lfv <- .header_value(object@header, "MS:1003186")[1L] ## library format v
-    cat("MsBackendMzSpecLib with", length(object), "spectra\n")
+    cat("MsBackendMzSpecLib with", object@nspectra, "spectra\n")
     cat(" library format version: ", lfv, "\n")
     cat(ifelse(!is.na(ver), paste0(" library version: ", ver, "\n"), ""))
     cat(" files: \n\t", paste(object@fileNames, collapse = "; \n\t"), "\n")
@@ -237,7 +249,7 @@ setMethod("show", "MsBackendMzSpecLib", function(object) {
 #'
 #' @exportMethod length
 setMethod("length", "MsBackendMzSpecLib", function(x) {
-    sum(x@index$kind == "Spectrum" & !x@index$attrset)
+    x@nspectra
 })
 
 #' @importMethodsFrom Spectra spectraData
@@ -246,7 +258,10 @@ setMethod("length", "MsBackendMzSpecLib", function(x) {
 setMethod("spectraData", "MsBackendMzSpecLib",
         function(object, columns = spectraVariables(object),
                  BPPARAM = bpparam()) {
-            .spectra_data(object, columns = columns, BPPARAM = BPPARAM)
+            if (!all(object@index$kind == ""))
+                .spectra_data(object, columns = columns, BPPARAM = BPPARAM)
+            else
+                .spectra_data_json(object, columns = columns, BPPARAM = BPPARAM)
         })
 
 #' @importMethodsFrom Spectra peaksData
@@ -262,19 +277,10 @@ setMethod("peaksData", "MsBackendMzSpecLib",
             if (!all(columns %in% peaksVariables(object)))
                 stop("Some of the requested columns are not available. Use ",
                     "peaksVariables() to list the supported columns.")
-            idx_tbl <- object@index
-            sps_list <- lapply(seq_along(object@fileNames), function (f_i) {
-                idx <- idx_tbl[idx_tbl$file == f_i, ]
-                spectrum <- which(!idx$attrset & idx$kind == "Spectrum")
-                peaks_data <- bplapply(spectrum, function(s) {
-                    peaks_var <- peaksVariables(object, as.integer(idx$key[s]))
-                    p_tbl <- .peaks_table(idx$key[s], object@fileNames[f_i],
-                                          idx, peaks_var)
-                    p_tbl[make.names(intersect(columns, peaks_var))]
-                }, BPPARAM = BPPARAM)
-                peaks_data
-            })
-            unlist(sps_list, recursive = FALSE)
+            if(!all(object@index$kind == ""))
+                .peaks_data(object, columns, BPPARAM)
+            else
+                .peaks_data_json(object, columns, BPPARAM)
         })
 
 #' @importMethodsFrom Spectra peaksVariables
@@ -283,8 +289,12 @@ setMethod("peaksData", "MsBackendMzSpecLib",
 #'
 #' @importFrom stats na.omit
 setMethod("peaksVariables", "MsBackendMzSpecLib",
-        function(object, index = NULL, ...) {
-            attrs <- as.character(.peaks_variables(object, index))
+        function(object, index = NULL, ..., BPPARAM = bpparam()) {
+            if (!all(object@index$kind == ""))
+                attrs <- as.character(.peaks_variables(object, index, BPPARAM))
+            else
+                attrs <- as.character(.peaks_variables_json(object, index,
+                                                            BPPARAM))
             if (!is.null(index)) {
                 attrs <- attrs[index]
                 if (anyNA(attrs))
@@ -299,10 +309,13 @@ setMethod("peaksVariables", "MsBackendMzSpecLib",
 #' @rdname MsBackendMzSpecLib
 setMethod("extractByIndex", c("MsBackendMzSpecLib", "ANY"),
         function(object, i) {
-    object <- .subset_backend(object, i)
+    if (!all(object@index$kind == ""))
+        object <- .subset_backend(object, i)
+    else
+        object <- .subset_backend_json(object, i)
     object <- callNextMethod(object, i = i)
     object
-})
+        })
 
 #' @importFrom methods "slot<-"
 #'

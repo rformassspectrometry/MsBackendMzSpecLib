@@ -1,0 +1,128 @@
+{
+  "analyte_attribute_sets": {
+    "all": []
+  },
+  "attributes": [
+    {
+      "accession": "MS:1003186",
+      "name": "library format version",
+      "value": "1.0"
+    },
+    {
+      "accession": "MS:1003188",
+      "name": "library name",
+      "value": "mini"
+    },
+    {
+      "accession": "MS:1003207",
+      "cv_param_group": "1",
+      "name": "library creation software",
+      "value": "SpectraST",
+      "value_accession": "MS:1001477"
+    }
+  ],
+  "clusters": [],
+  "format_version": "1.0",
+  "interpretation_attribute_sets": {
+    "all": []
+  },
+  "spectra": [
+    {
+      "aggregations": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "analytes": {
+        "1": {
+          "attributes": [
+            {
+              "accession": "MS:1000888",
+              "name": "stripped peptide sequence",
+              "value": "PEPTIDE"
+            }
+          ],
+          "id": "1"
+        }
+      },
+      "attributes": [
+        {
+          "accession": "MS:1003237",
+          "name": "library spectrum key",
+          "value": 1
+        },
+        {
+          "accession": "MS:1003061",
+          "name": "library spectrum name",
+          "value": "PEPTIDE/2"
+        },
+        {
+          "accession": "MS:1003254",
+          "name": "peak attribute",
+          "value": "optional_col"
+        }
+      ],
+      "intensities": [
+        10.0,
+        20.0
+      ],
+      "interpretations": {
+        "1": {
+          "attributes": [
+            {
+              "accession": "MS:1003208",
+              "name": "interpretation attribute",
+              "value": "x"
+            }
+          ],
+          "id": "1"
+        }
+      },
+      "mzs": [
+        100.1,
+        200.2
+      ],
+      "peak_annotations": [
+        "b2",
+        "y3"
+      ]
+    },
+    {
+      "analytes": {},
+      "attributes": [
+        {
+          "accession": "MS:1003237",
+          "name": "library spectrum key",
+          "value": 2
+        },
+        {
+          "accession": "MS:1003061",
+          "name": "library spectrum name",
+          "value": "OTHER/3"
+        }
+      ],
+      "intensities": [
+        30.0
+      ],
+      "interpretations": {},
+      "mzs": [
+        300.3
+      ],
+      "peak_annotations": [
+        "b4"
+      ]
+    }
+  ],
+  "spectrum_attribute_sets": {
+    "all": [
+      {
+        "accession": "MS:1000511",
+        "name": "ms level",
+        "value": 2
+      }
+    ]
+  }
+}

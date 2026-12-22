@@ -22,7 +22,7 @@
 \usage{
 MsBackendMzSpecLib()
 
-\S4method{spectraVariables}{MsBackendMzSpecLib}(object, ...)
+\S4method{spectraVariables}{MsBackendMzSpecLib}(object, ..., BPPARAM = bpparam())
 
 \S4method{spectraVariableMapping}{MsBackendMzSpecLib}(object, ...)
 
@@ -36,7 +36,7 @@ MsBackendMzSpecLib()
 
 \S4method{peaksData}{MsBackendMzSpecLib}(object, columns = c("mz", "intensity"), BPPARAM = bpparam())
 
-\S4method{peaksVariables}{MsBackendMzSpecLib}(object, index = NULL, ...)
+\S4method{peaksVariables}{MsBackendMzSpecLib}(object, index = NULL, ..., BPPARAM = bpparam())
 
 \S4method{extractByIndex}{MsBackendMzSpecLib,ANY}(object, i)
 
@@ -53,11 +53,11 @@ MsBackendMzSpecLib()
 
 \item{...}{For \code{spectraVariableMapping()}: ignored.}
 
-\item{files}{\code{character} specifying mzSpecLib file names.}
-
 \item{BPPARAM}{Parameter object defining the parallel processing
 setup to import data in parallel. Defaults to \code{BPPARAM = bpparam()}.
 See \code{\link[BiocParallel:bpparam]{BiocParallel::bpparam()}} for more information.}
+
+\item{files}{\code{character} specifying mzSpecLib file names.}
 
 \item{x}{A \code{MsBackendMzSpecLib} object}
 
